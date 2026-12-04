@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api } from './api'
 
 export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -12,7 +14,8 @@ export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await api.login(email, password)
+      if (mode === 'register') await api.register(fullName, email, password)
+      else await api.login(email, password)
       onLoggedIn()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
@@ -23,7 +26,13 @@ export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   return (
     <form className="card login" onSubmit={submit}>
-      <h1>Store admin</h1>
+      <h1>{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
+      {mode === 'register' && (
+        <label>
+          Full name
+          <input value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        </label>
+      )}
       <label>
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
@@ -35,11 +44,14 @@ export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-          autoComplete="current-password"
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
         />
       </label>
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
+      <button type="submit" disabled={busy}>{busy ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+      <button type="button" className="secondary" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null) }}>
+        {mode === 'login' ? 'New customer? Create an account' : 'Have an account? Sign in'}
+      </button>
     </form>
   )
 }
