@@ -11,6 +11,7 @@ async function start() {
     const demo = await import('./demo/demoApi')
     demo.installDemoApi()
     api.productImageUrl = demo.productPhoto
+    api.productImages = demo.productImages
     const { DemoBanner } = await import('./demo/DemoBanner')
     banner = <DemoBanner />
   }
