@@ -17,8 +17,11 @@ public class AuthService : IAuthService
     private readonly PasswordHasher<User> _hasher = new();
     private readonly JwtOptions _options;
 
-    public AuthService(ECommerceDbContext db, ITokenService tokens, IOptions<JwtOptions> options)
+    private readonly INotificationService? _notifications;
+
+    public AuthService(ECommerceDbContext db, ITokenService tokens, IOptions<JwtOptions> options, INotificationService? notifications = null)
     {
+        _notifications = notifications;
         _db = db;
         _tokens = tokens;
         _options = options.Value;
@@ -50,6 +53,8 @@ public class AuthService : IAuthService
         user.PasswordHash = _hasher.HashPassword(user, request.Password);
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
+        if (_notifications is not null)
+            await _notifications.NotifyAsync(user.Id, "Welcome", $"Hi {user.FullName}, your account is ready.");
 
         return await IssueAsync(user);
     }
