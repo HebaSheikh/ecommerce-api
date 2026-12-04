@@ -18,6 +18,9 @@ public class AdminController : ControllerBase
     [HttpGet("summary")]
     public async Task<ActionResult<AdminSummaryDto>> Summary() => Ok(await _orders.SummaryAsync());
 
+    [HttpGet("analytics")]
+    public async Task<ActionResult<AnalyticsDto>> Analytics() => Ok(await _orders.AnalyticsAsync());
+
     [HttpGet("orders")]
     public async Task<ActionResult<IReadOnlyList<OrderDto>>> Orders() => Ok(await _orders.ListAllAsync());
 
