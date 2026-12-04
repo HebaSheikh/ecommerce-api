@@ -63,6 +63,23 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+// Rate limiting: sign-in, registration and token refresh are limited per client IP (Fixed window).
+// RateLimit:AuthPermitLimit requests per RateLimit:AuthWindowSeconds; excess requests get HTTP 429.
+var authLimit = builder.Configuration.GetValue("RateLimit:AuthPermitLimit", 10);
+var authWindow = builder.Configuration.GetValue("RateLimit:AuthWindowSeconds", 60);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authLimit,
+            Window = TimeSpan.FromSeconds(authWindow),
+            QueueLimit = 0
+        }));
+});
+
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionMiddleware>();
@@ -74,6 +91,7 @@ if (app.Environment.IsDevelopment())
 }
 
 if (allowedOrigins.Length > 0) app.UseCors("Dashboard");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
