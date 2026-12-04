@@ -11,7 +11,13 @@ public class OrderService : IOrderService
     private const int LowStockThreshold = 5;
     private readonly ECommerceDbContext _db;
 
-    public OrderService(ECommerceDbContext db) => _db = db;
+    private readonly IPaymentProvider _payments;
+
+    public OrderService(ECommerceDbContext db, IPaymentProvider payments)
+    {
+        _db = db;
+        _payments = payments;
+    }
 
     public async Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request)
     {
@@ -95,6 +101,23 @@ public class OrderService : IOrderService
         return ToDto(order);
     }
 
+    public async Task<OrderDto> PayAsync(int userId, int orderId, string paymentToken)
+    {
+        var order = await _db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId)
+                    ?? throw new ServiceException("Order not found.", 404);
+        if (order.Status != OrderStatus.Pending)
+            throw new ServiceException($"Only pending orders can be paid (this order is {order.Status}).", 409);
+
+        var result = await _payments.ChargeAsync(order.Total, "USD", $"order-{order.Id}", paymentToken);
+        if (!result.Succeeded)
+            throw new ServiceException(result.Error ?? "Payment failed.", 402);
+
+        order.Status = OrderStatus.Paid;
+        order.PaymentReference = result.Reference;
+        await _db.SaveChangesAsync();
+        return ToDto(order);
+    }
+
     public async Task<AdminSummaryDto> SummaryAsync()
     {
         var revenue = (await _db.Orders.AsNoTracking()
@@ -109,5 +132,6 @@ public class OrderService : IOrderService
 
     private static OrderDto ToDto(Order o) => new(
         o.Id, o.CreatedAtUtc, o.Status.ToString(), o.Total, o.ShippingAddress,
-        o.Items.Select(i => new OrderItemDto(i.ProductId, i.ProductName, i.UnitPrice, i.Quantity)).ToList());
+        o.Items.Select(i => new OrderItemDto(i.ProductId, i.ProductName, i.UnitPrice, i.Quantity)).ToList(),
+        o.PaymentReference);
 }
