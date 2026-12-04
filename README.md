@@ -2,6 +2,10 @@
 
 A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (browse with generated product images, reviews, wishlist, address book, cart with stock reservations, checkout, simulated payment) and an admin dashboard (products, orders, summary). What you see depends on the account's role.
 
+**Live demo (simulated): https://hebasheikh.github.io/ecommerce-api/**
+
+> The live demo is the real React app running on GitHub Pages against an in-browser mock of the API with demo data. It is simulated: there is no server, nothing is stored outside your own browser (localStorage), data may reset at any time ("Reset demo data" in the banner), no real payments happen and no emails are sent. Use the banner buttons to sign in as the demo customer or demo admin. The real ASP.NET Core API is not hosted anywhere (hosting it needs a server host, and the demo deliberately uses the no-card route); run it locally as described below.
+
 ![Storefront](docs/screenshots/storefront-shop.svg)
 
 ![Product details and reviews](docs/screenshots/storefront-product.svg)
@@ -139,4 +143,4 @@ Any product you add yourself gets a generated SVG illustration instead.
 - Emails are not delivered to real inboxes: the default transport writes .eml files, and the SMTP transport is for your own server or a capture tool.
 - The Redis rate-limit store is provided and unit-tested but not verified against a running Redis server.
 - SQL Server has not been run against a real server (see above): its migrations are generated but unverified.
-- Deployment: this project is not deployed anywhere and runs locally only.
+- Deployment: only the front end is deployed, as the simulated GitHub Pages demo above (in-browser mock API, demo data). The real ASP.NET Core API is not deployed and runs locally only. The mock in `dashboard/src/demo/` mirrors the API routes but is not the API, so the demo does not prove server behaviour; the .NET tests do.
