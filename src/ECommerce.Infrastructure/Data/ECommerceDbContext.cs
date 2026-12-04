@@ -12,6 +12,7 @@ public class ECommerceDbContext : DbContext
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -37,6 +38,12 @@ public class ECommerceDbContext : DbContext
         {
             e.Property(o => o.Total).HasPrecision(18, 2);
             e.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
+        });
+
+        b.Entity<RefreshToken>(e =>
+        {
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.Property(t => t.TokenHash).HasMaxLength(64);
         });
 
         b.Entity<OrderItem>(e => e.Property(i => i.UnitPrice).HasPrecision(18, 2));
