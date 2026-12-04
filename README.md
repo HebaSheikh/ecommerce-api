@@ -1,24 +1,24 @@
 # E-Commerce API, storefront and admin dashboard
 
-A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (browse with generated product images, reviews, wishlist, address book, cart with stock reservations, checkout, simulated payment) and an admin dashboard (products, orders, summary). What you see depends on the account's role.
+A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (home page with banners and categories, catalogue with filters, sort and pagination, product pages with gallery and related products, reviews, wishlist, address book, cart with stock reservations, coupon codes, three-step checkout, order tracking timeline, simulated payment, dark mode) and an admin dashboard (products, orders, summary with charts). What you see depends on the account's role.
 
 **Live demo (simulated): https://hebasheikh.github.io/ecommerce-api/**
 
 > The live demo is the real React app running on GitHub Pages against an in-browser mock of the API with demo data. It is simulated: there is no server, nothing is stored outside your own browser (localStorage), data may reset at any time ("Reset demo data" in the banner), no real payments happen and no emails are sent. Use the banner buttons to sign in as the demo customer or demo admin. The real ASP.NET Core API is not hosted anywhere (hosting it needs a server host, and the demo deliberately uses the no-card route); run it locally as described below.
 
-![Storefront](docs/screenshots/storefront-shop.svg)
+![Home with banners and categories](docs/screenshots/storefront-home.svg)
 
-![Product details and reviews](docs/screenshots/storefront-product.svg)
+![Catalogue with filters, sort and pagination](docs/screenshots/storefront-catalog.svg)
 
-![Cart with stock reservation countdown](docs/screenshots/storefront-cart.svg)
+![Product page with gallery, reviews and related products](docs/screenshots/storefront-product.svg)
 
-![Customer orders and simulated payment](docs/screenshots/storefront-orders.svg)
+![Cart, coupon and stepped checkout](docs/screenshots/storefront-cart.svg)
 
-![Wishlist](docs/screenshots/storefront-wishlist.svg)
+![Order tracking timeline](docs/screenshots/storefront-orders.svg)
 
-![Simulated email notifications](docs/screenshots/storefront-inbox.svg)
+![Dark mode](docs/screenshots/storefront-dark.svg)
 
-![Admin summary](docs/screenshots/admin-summary.svg)
+![Admin dashboard with charts](docs/screenshots/admin-summary.svg)
 
 ## What is in here
 
@@ -44,14 +44,18 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 - Stock reservations: adding an item to the cart holds its stock for 30 minutes (`CartItem.ReservedUntilUtc`), so another user cannot buy your reserved units; holds expire automatically and the cart shows the countdown. Checkout consumes the holds inside the same transaction.
 - Notifications: registering, ordering, paying and order-status changes create notifications stored in the database (`GET /api/notifications`) and hand them to a pluggable email transport behind `IEmailSender`. The default `File` transport writes each message as an `.eml` file into a local outbox (`Email:OutboxPath`, default `email-outbox/`) so you can open it in a mail client - **nothing is sent anywhere**. Setting `Email:Transport` to `Smtp` sends through an SMTP server you configure yourself (`Email:Smtp:Host/Port/User/Password`, from environment variables or user secrets; there are no credentials in the repository). Point it at your own server or a capture tool such as Papercut/Mailpit, not at real people.
 - Payments behind an `IPaymentProvider` interface. The only implementation is a **simulated provider that moves no money** (no payment account, no card network): token `tok_decline` is declined with HTTP 402, any other token succeeds. `POST /api/orders/{id}/pay` marks a pending order as Paid and stores the simulated reference. A real gateway would need its own implementation of the interface.
-- Products: public listing with text search, category and price filters and paging; admin-only create, update and delete.
-- Cart: per-user cart with stock checks.
+- Products: public listing with text search, category, price and minimum-rating filters, sorting (name, price, rating, newest) and paging; `GET /api/products/categories` lists categories with counts; admin-only create, update and delete.
+- Cart: per-user cart with stock checks. `POST /api/cart/quote` previews a coupon discount.
+- Coupons: code-defined demo codes (no database change): `WELCOME10` (10% off), `TECH15` (15% off orders of $50 or more), `SAVE20` ($20 off orders of $100 or more). Checkout accepts `couponCode`; orders store subtotal, discount and total.
+- Order tracking: orders return a `timeline` (placed, payment received, shipped, delivered, or cancelled) derived from the order status. Only "Order placed" has a timestamp; the later steps show reached or not reached, because status changes are not timestamped.
 - Orders: checkout creates the order, reduces stock and clears the cart inside one database transaction; users only see their own orders.
-- Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count).
+- Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count) and `GET /api/admin/analytics` (revenue by day, orders by status, top products, sales by category).
 
 **Storefront (customers)**: create an account or sign in, search products with generated images, open product details and write reviews, keep a wishlist, save addresses, add to cart (with a live stock-reservation countdown), check out with a saved or new address, and pay with the simulated provider (a "declined card" button shows the 402 path). Simulated emails for these actions appear in the Inbox tab.
 
-**Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles, product list with add, edit and delete, order list with status changes.
+**Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles with SVG charts (revenue by day, orders by status, top products, sales by category), product list with add, edit and delete, order list with status changes.
+
+**Demo versus API**: the live demo and the seeded API share the same screens, but the demo catalogue is richer. The mock API seeds 16 products in 6 categories with up to three photos each (gallery). The real API also seeds 16 products in 6 categories, but only the original 4 have real photos; the others show the generated SVG, and the API has no multi-image gallery. Order dates in the demo are generated demo data.
 
 ## Run it locally
 
@@ -123,7 +127,9 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 | GET | `/api/notifications` | Customer (own simulated emails) |
 | GET | `/api/orders`, `/api/orders/{id}` | Customer (own orders) |
 | POST | `/api/orders/{id}/pay` | Customer (own orders, simulated provider) |
-| GET | `/api/admin/summary`, `/api/admin/orders` | Admin |
+| GET | `/api/products/categories` | Public |
+| POST | `/api/cart/quote` | Customer (coupon preview) |
+| GET | `/api/admin/summary`, `/api/admin/analytics`, `/api/admin/orders` | Admin |
 | PUT | `/api/admin/orders/{id}/status` | Admin |
 
 ## Image credits
@@ -134,6 +140,34 @@ The seeded demo products show freely licensed photos from Wikimedia Commons, emb
 - "Mechanical Keyboard": [Beautiful Mechanical Keyboard](https://commons.wikimedia.org/wiki/File:Beautiful_Mechanical_Keyboard.jpg) by Anirban Saha, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - "27-inch Monitor": [ASUS PB278Q](https://commons.wikimedia.org/wiki/File:ASUS_PB278Q_(PXL_20250914_223256075).jpg) by Hayden Schiff, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - "USB-C Hub": [USB-C Digital AV Multiport Adapter](https://commons.wikimedia.org/wiki/File:USB-C_Digital_AV_Multiport_Adapter.jpeg) by Thefreeencyclopedia1, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The extra demo products (and the extra gallery photos) used by the live demo only, embedded in `dashboard/src/demo/photos*.ts`:
+
+- "Foldable Laptop Stand": [Laptop stand](https://commons.wikimedia.org/wiki/File:Laptop_stand.jpg) by Solijon Solayev, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Foldable Laptop Stand": [Trust Notebook Cooling Stand Xtreme](https://commons.wikimedia.org/wiki/File:Trust_Notebook_Cooling_Stand_Xtreme.jpg) by Air fans, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "HD Webcam": [Webcam 01](https://commons.wikimedia.org/wiki/File:Webcam_01.jpg) by Pmwiki1, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- "HD Webcam": [Webcam (Logitech c922)](https://commons.wikimedia.org/wiki/File:Webcam_(Logitech_c922).jpg) by Zsinytwiki, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- "HD Webcam": [Webcam on computer screen](https://commons.wikimedia.org/wiki/File:Webcam_on_computer_screen.jpg) by Peterhcharlton, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- "Wireless Headphones": [Sony WH-CH510 Bluetooth Over-Ear Headphone](https://commons.wikimedia.org/wiki/File:Sony_WH-CH510_Bluetooth_Over-Ear_Headphone.jpg) by RPSkokie, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Studio Headphones": [Bose QuietComfort 25 Acoustic Noise Cancelling Headphones with Carry Case](https://commons.wikimedia.org/wiki/File:Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones_with_Carry_Case.jpg) by Florian Fuchs, CC BY-SA 3.0.
+- "Studio Headphones": [Headphones 1](https://commons.wikimedia.org/wiki/File:Headphones_1.jpg) by No machine-readable author provided. PJ assumed (based on co, CC BY-SA 3.0.
+- "Bluetooth Speaker": [JBL Flip 3 bluetooth speaker (DSCF2653)](https://commons.wikimedia.org/wiki/File:JBL_Flip_3_bluetooth_speaker_(DSCF2653).jpg) by Trougnouf, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- "Bluetooth Speaker": [JBL CHARGE3 という Portable Bluetooth Speaker 、疲れない音ですね。車載するよ！ (28494681635)](https://commons.wikimedia.org/wiki/File:JBL_CHARGE3_%E3%81%A8%E3%81%84%E3%81%86_Portable_Bluetooth_Speaker_%E3%80%81%E7%96%B2%E3%82%8C%E3%81%AA%E3%81%84%E9%9F%B3%E3%81%A7%E3%81%99%E3%81%AD%E3%80%82%E8%BB%8A%E8%BC%89%E3%81%99%E3%82%8B%E3%82%88%EF%BC%81_(28494681635).jpg) by Masahiko OHKUBO from Kobe, Japan, CC BY 2.0.
+- "Bluetooth Speaker": [JBL GO2 Bluetooth speaker with ports covered under hatch](https://commons.wikimedia.org/wiki/File:JBL_GO2_Bluetooth_speaker_with_ports_covered_under_hatch.jpg) by Pittigrilli, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Wireless Earbuds": [ActiveSound wireless earbuds by Hykker (POJM200483)](https://commons.wikimedia.org/wiki/File:ActiveSound_wireless_earbuds_by_Hykker_(POJM200483).jpg) by Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w wojewód, Public domain.
+- "Wireless Earbuds": [Yamaha TW-E3A Earbuds Customize, Japan; April 2021 (01)](https://commons.wikimedia.org/wiki/File:Yamaha_TW-E3A_Earbuds_Customize,_Japan;_April_2021_(01).jpg) by MIKI Yoshihito. (#mikiyoshihito), CC BY 2.0.
+- "USB Microphone": [Rode NT-USB-Mikrofon](https://commons.wikimedia.org/wiki/File:Rode_NT-USB-Mikrofon.JPG) by Max Lankau, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "USB Microphone": [Rode NT-USB Mikrofon](https://commons.wikimedia.org/wiki/File:Rode_NT-USB_Mikrofon.jpg) by Martin Rulsch for Wikimedia Deutschland, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "USB Microphone": [Rode NT-USB](https://commons.wikimedia.org/wiki/File:Rode_NT-USB.jpg) by Nicolas Rück (WMDE), CC BY-SA 3.0.
+- "Desk Lamp": [A desk lamp](https://commons.wikimedia.org/wiki/File:A_desk_lamp.jpg) by AirbusA330772673, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Office Chair": [Buerostuhl (fcm)](https://commons.wikimedia.org/wiki/File:Buerostuhl_(fcm).jpg) by Photograph:  Frank C. Müller, Baden-Baden, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Game Controller": [Gravis Destroyer PC gamepad c 2000](https://commons.wikimedia.org/wiki/File:Gravis_Destroyer_PC_gamepad_c_2000.jpg) by Multicherry, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Game Controller": [Gravis Destroyer PC gamepad (iv) (rear)](https://commons.wikimedia.org/wiki/File:Gravis_Destroyer_PC_gamepad_(iv)_(rear).jpg) by Multicherry, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Game Controller": [M-tech Gamepad Joystick (52711424910)](https://commons.wikimedia.org/wiki/File:M-tech_Gamepad_Joystick_(52711424910).jpg) by Reza Almanda from Bogor, Indonesia, CC BY 2.0.
+- "Smartwatch": [PineTime smartwatch](https://commons.wikimedia.org/wiki/File:PineTime_smartwatch.jpg) by Unnerving duck, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- "Smartwatch": [Huawei Smartwatch Fit 2 (1)](https://commons.wikimedia.org/wiki/File:Huawei_Smartwatch_Fit_2_(1).jpg) by D Eaketts, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Smartwatch": [Huawei Smartwatch Fit 2](https://commons.wikimedia.org/wiki/File:Huawei_Smartwatch_Fit_2.jpg) by D Eaketts, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Fitness Band": [Huawei Smartwatch (Band 4)](https://commons.wikimedia.org/wiki/File:Huawei_Smartwatch_(Band_4).jpg) by TheArchivistMan, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Any product you add yourself gets a generated SVG illustration instead.
 
