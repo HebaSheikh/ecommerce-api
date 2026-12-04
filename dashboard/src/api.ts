@@ -21,7 +21,12 @@ export type Order = {
   total: number
   shippingAddress: string
   items: OrderItem[]
+  paymentReference?: string | null
 }
+
+export type CartLine = { productId: number; name: string; unitPrice: number; quantity: number; lineTotal: number }
+export type Cart = { lines: CartLine[]; total: number }
+export type Role = 'Admin' | 'Customer'
 
 export type Summary = { productCount: number; orderCount: number; revenue: number; lowStockProducts: number }
 
@@ -37,15 +42,19 @@ export class ApiError extends Error {
 
 const TOKEN_KEY = 'ecommerce.token'
 const REFRESH_KEY = 'ecommerce.refreshToken'
+const ROLE_KEY = 'ecommerce.role'
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  getRole: (): Role | null => localStorage.getItem(ROLE_KEY) as Role | null,
+  setRole: (role: string) => localStorage.setItem(ROLE_KEY, role),
   getRefresh: () => localStorage.getItem(REFRESH_KEY),
   setRefresh: (token: string) => localStorage.setItem(REFRESH_KEY, token),
   clear: () => {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(REFRESH_KEY)
+    localStorage.removeItem(ROLE_KEY)
   },
 }
 
@@ -91,16 +100,28 @@ async function request<T>(path: string, init: RequestInit = {}, retried = false)
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
+type AuthResult = { token: string; email: string; role: string; refreshToken?: string }
+
+function storeSession(result: AuthResult) {
+  tokenStore.set(result.token)
+  tokenStore.setRole(result.role)
+  if (result.refreshToken) tokenStore.setRefresh(result.refreshToken)
+  return result
+}
+
 export const api = {
   async login(email: string, password: string) {
-    const result = await request<{ token: string; email: string; role: string; refreshToken?: string }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    })
-    if (result.role !== 'Admin') throw new ApiError(403, 'This dashboard is for admin accounts only.')
-    tokenStore.set(result.token)
-    if (result.refreshToken) tokenStore.setRefresh(result.refreshToken)
-    return result
+    return storeSession(
+      await request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+    )
+  },
+  async register(fullName: string, email: string, password: string) {
+    return storeSession(
+      await request<AuthResult>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ fullName, email, password }),
+      }),
+    )
   },
   logout: () => {
     const refreshToken = tokenStore.getRefresh()
@@ -113,6 +134,19 @@ export const api = {
       }).catch(() => undefined)
     }
   },
+  shop: (search = '') =>
+    request<Paged<Product>>(`/api/products?pageSize=50${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  cart: () => request<Cart>('/api/cart'),
+  addToCart: (productId: number, quantity = 1) =>
+    request<Cart>('/api/cart/items', { method: 'POST', body: JSON.stringify({ productId, quantity }) }),
+  setCartQuantity: (productId: number, quantity: number) =>
+    request<Cart>(`/api/cart/items/${productId}`, { method: 'PUT', body: JSON.stringify({ quantity }) }),
+  removeFromCart: (productId: number) => request<Cart>(`/api/cart/items/${productId}`, { method: 'DELETE' }),
+  checkout: (shippingAddress: string) =>
+    request<Order>('/api/orders/checkout', { method: 'POST', body: JSON.stringify({ shippingAddress }) }),
+  myOrders: () => request<Order[]>('/api/orders'),
+  pay: (orderId: number, paymentToken: string) =>
+    request<Order>(`/api/orders/${orderId}/pay`, { method: 'POST', body: JSON.stringify({ paymentToken }) }),
   summary: () => request<Summary>('/api/admin/summary'),
   products: (page = 1, pageSize = 50) => request<Paged<Product>>(`/api/products?page=${page}&pageSize=${pageSize}`),
   createProduct: (input: ProductInput) =>
