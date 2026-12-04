@@ -1,12 +1,11 @@
-using ECommerce.Core.Entities;
-using ECommerce.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
+using ECommerce.Core.Interfaces;
 
 namespace ECommerce.API.Middleware;
 
 /// <summary>
-/// Fixed-window rate limit for /api/auth/* kept in the database, so several API instances that share one
-/// database share the same counters (no Redis or other paid infrastructure needed). Excess requests get HTTP 429.
+/// Fixed-window rate limit for /api/auth/*. The counters live behind IRateLimitStore: the database store
+/// (default, shared by every instance that uses the same database) or a Redis store (RateLimit:Store = "Redis").
+/// Excess requests get HTTP 429.
 /// </summary>
 public class DbRateLimitMiddleware
 {
@@ -21,7 +20,7 @@ public class DbRateLimitMiddleware
         _windowSeconds = Math.Max(1, config.GetValue("RateLimit:AuthWindowSeconds", 60));
     }
 
-    public async Task InvokeAsync(HttpContext context, ECommerceDbContext db)
+    public async Task InvokeAsync(HttpContext context, IRateLimitStore store)
     {
         if (!context.Request.Path.StartsWithSegments("/api/auth"))
         {
@@ -32,27 +31,8 @@ public class DbRateLimitMiddleware
         var key = "auth:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
         var window = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / _windowSeconds;
 
-        var updated = await db.RateLimitCounters.Where(c => c.Key == key && c.WindowStart == window)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Count, c => c.Count + 1));
-        if (updated == 0)
-        {
-            db.RateLimitCounters.Add(new RateLimitCounter { Key = key, WindowStart = window, Count = 1 });
-            try
-            {
-                await db.SaveChangesAsync();
-                await db.RateLimitCounters.Where(c => c.WindowStart < window - 5).ExecuteDeleteAsync();
-            }
-            catch (DbUpdateException)
-            {
-                // Another instance created the row first: count this request on that row instead.
-                db.ChangeTracker.Clear();
-                await db.RateLimitCounters.Where(c => c.Key == key && c.WindowStart == window)
-                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.Count, c => c.Count + 1));
-            }
-        }
-
-        var count = await db.RateLimitCounters.AsNoTracking().Where(c => c.Key == key && c.WindowStart == window)
-            .Select(c => c.Count).FirstOrDefaultAsync();
+        var count = await store.IncrementAsync(key, window);
+        await store.PruneAsync(window - 5);
         if (count > _limit)
         {
             context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
