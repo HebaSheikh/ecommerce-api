@@ -39,12 +39,17 @@ public class ProductExtrasController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>A generated illustration for the product (an SVG made from its name and category, no photos).</summary>
+    /// <summary>
+    /// The product image. Seeded demo products have a freely licensed photo (see "Image credits" in the README);
+    /// everything else gets a generated SVG illustration made from its name and category.
+    /// </summary>
     [HttpGet("image")]
     [ResponseCache(Duration = 3600)]
     public async Task<IActionResult> Image(int productId)
     {
         var p = await _products.GetAsync(productId);
+        if (ProductPhotos.TryGet(p.Name, out var jpeg))
+            return File(jpeg, "image/jpeg");
         return Content(ProductImage.Render(p), "image/svg+xml", Encoding.UTF8);
     }
 }
