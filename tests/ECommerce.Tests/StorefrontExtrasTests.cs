@@ -20,6 +20,14 @@ public class StorefrontExtrasTests : IClassFixture<ApiFactory>
         return c;
     }
 
+    private async Task<HttpClient> AdminAsync()
+    {
+        var admin = _factory.CreateClient();
+        var token = (await (await admin.PostAsJsonAsync("/api/auth/login", new LoginRequest("admin@test.local", "Admin#Test123"))).Content.ReadFromJsonAsync<AuthResponse>())!.Token;
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return admin;
+    }
+
     private async Task<Product> ProductAsync(string search)
     {
         var page = await _factory.CreateClient().GetFromJsonAsync<PagedResult<Product>>($"/api/products?search={search}");
@@ -27,13 +35,21 @@ public class StorefrontExtrasTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task ProductImage_IsAGeneratedSvg()
+    public async Task ProductImage_SeededProductIsAPhoto_OtherIsAGeneratedSvg()
     {
-        var p = await ProductAsync("mouse");
-        var r = await _factory.CreateClient().GetAsync($"/api/products/{p.Id}/image");
-        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        Assert.Equal("image/svg+xml", r.Content.Headers.ContentType!.MediaType);
-        Assert.StartsWith("<svg", await r.Content.ReadAsStringAsync());
+        // The seeded Wireless Mouse has a freely licensed photo (README: Image credits).
+        var seeded = await ProductAsync("mouse");
+        var photo = await _factory.CreateClient().GetAsync($"/api/products/{seeded.Id}/image");
+        Assert.Equal(HttpStatusCode.OK, photo.StatusCode);
+        Assert.Equal("image/jpeg", photo.Content.Headers.ContentType!.MediaType);
+
+        // An admin-created product still gets the generated SVG illustration.
+        var admin = await AdminAsync();
+        var created = await admin.PostAsJsonAsync("/api/products", new ProductRequest("Wall Poster", "Print", "Decor", 9.99m, 3));
+        var other = await created.Content.ReadFromJsonAsync<Product>();
+        var svg = await _factory.CreateClient().GetAsync($"/api/products/{other!.Id}/image");
+        Assert.Equal("image/svg+xml", svg.Content.Headers.ContentType!.MediaType);
+        Assert.StartsWith("<svg", await svg.Content.ReadAsStringAsync());
     }
 
     [Fact]
