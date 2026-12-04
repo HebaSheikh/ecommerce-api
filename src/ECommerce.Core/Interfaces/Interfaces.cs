@@ -28,6 +28,7 @@ public interface IProductService
 {
     Task<PagedResult<Product>> SearchAsync(ProductQuery query);
     Task<Product> GetAsync(int id);
+    Task<IReadOnlyList<CategoryDto>> CategoriesAsync();
     Task<Product> CreateAsync(ProductRequest request);
     Task<Product> UpdateAsync(int id, ProductRequest request);
     Task DeleteAsync(int id);
@@ -36,6 +37,8 @@ public interface IProductService
 public interface ICartService
 {
     Task<CartDto> GetAsync(int userId);
+    /// <summary>The cart as it would be priced with a coupon code (nothing is stored).</summary>
+    Task<CartDto> QuoteAsync(int userId, string? couponCode);
     Task<CartDto> AddAsync(int userId, CartItemRequest request);
     Task<CartDto> SetQuantityAsync(int userId, int productId, int quantity);
     Task<CartDto> RemoveAsync(int userId, int productId);
@@ -49,6 +52,7 @@ public interface IOrderService
     Task<IReadOnlyList<OrderDto>> ListAllAsync();
     Task<OrderDto> UpdateStatusAsync(int orderId, OrderStatus status);
     Task<AdminSummaryDto> SummaryAsync();
+    Task<AnalyticsDto> AnalyticsAsync();
     Task<OrderDto> PayAsync(int userId, int orderId, string paymentToken);
 }
 
