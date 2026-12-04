@@ -31,9 +31,9 @@ public record CartItemRequest([Range(1, int.MaxValue)] int ProductId, [Range(1, 
 
 public record CartLineDto(int ProductId, string Name, decimal UnitPrice, int Quantity, decimal LineTotal);
 
-public record CartDto(IReadOnlyList<CartLineDto> Lines, decimal Total);
+public record CartDto(IReadOnlyList<CartLineDto> Lines, decimal Total, DateTime? ReservedUntilUtc = null);
 
-public record CheckoutRequest([Required] string ShippingAddress);
+public record CheckoutRequest(string? ShippingAddress = null, int? AddressId = null);
 
 public record OrderItemDto(int ProductId, string ProductName, decimal UnitPrice, int Quantity);
 
