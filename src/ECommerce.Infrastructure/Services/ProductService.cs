@@ -33,16 +33,62 @@ public class ProductService : IProductService
         if (query.MinPrice is { } min) q = q.Where(p => p.Price >= min);
         if (query.MaxPrice is { } max) q = q.Where(p => p.Price <= max);
 
-        var total = await q.CountAsync();
-        var items = await q.OrderBy(p => p.Name).ThenBy(p => p.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        if (query.MinRating is { } minRating)
+            q = q.Where(p => _db.Reviews.Where(r => r.ProductId == p.Id).Average(r => (double?)r.Rating) >= minRating);
 
+        var total = await q.CountAsync();
+        var sort = (query.Sort ?? "name").Trim().ToLowerInvariant();
+        List<Product> items;
+        if (sort is "price_asc" or "price_desc")
+        {
+            // SQLite cannot ORDER BY a decimal column, so price sorting happens in memory (the catalogue is small).
+            var all = await q.ToListAsync();
+            var ordered = sort == "price_asc"
+                ? all.OrderBy(p => p.Price).ThenBy(p => p.Id)
+                : all.OrderByDescending(p => p.Price).ThenBy(p => p.Id);
+            items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        }
+        else
+        {
+            IOrderedQueryable<Product> ordered = sort switch
+            {
+                "rating" => q.OrderByDescending(p => _db.Reviews.Where(r => r.ProductId == p.Id).Average(r => (double?)r.Rating) ?? 0)
+                    .ThenBy(p => p.Name),
+                "newest" => q.OrderByDescending(p => p.Id),
+                _ => q.OrderBy(p => p.Name).ThenBy(p => p.Id),
+            };
+            items = await ordered.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        }
+
+        await FillRatingsAsync(items);
         return new PagedResult<Product>(items, page, pageSize, total);
     }
 
-    public async Task<Product> GetAsync(int id) =>
-        await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id)
-        ?? throw new ServiceException("Product not found.", 404);
+    public async Task<IReadOnlyList<CategoryDto>> CategoriesAsync() =>
+        (await _db.Products.AsNoTracking().GroupBy(p => p.Category).Select(g => new CategoryDto(g.Key, g.Count())).ToListAsync())
+        .OrderBy(c => c.Name).ToList();
+
+    private async Task FillRatingsAsync(List<Product> items)
+    {
+        var ids = items.Select(p => p.Id).ToList();
+        var stats = await _db.Reviews.AsNoTracking().Where(r => ids.Contains(r.ProductId))
+            .GroupBy(r => r.ProductId)
+            .Select(g => new { Id = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() }).ToListAsync();
+        foreach (var s in stats)
+        {
+            var p = items.First(x => x.Id == s.Id);
+            p.AverageRating = Math.Round(s.Avg, 1);
+            p.ReviewCount = s.Count;
+        }
+    }
+
+    public async Task<Product> GetAsync(int id)
+    {
+        var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id)
+                      ?? throw new ServiceException("Product not found.", 404);
+        await FillRatingsAsync([product]);
+        return product;
+    }
 
     public async Task<Product> CreateAsync(ProductRequest request)
     {
