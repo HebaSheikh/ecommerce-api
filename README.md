@@ -1,12 +1,20 @@
 # E-Commerce API, storefront and admin dashboard
 
-A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (browse, cart, checkout, simulated payment) and an admin dashboard (products, orders, summary). What you see depends on the account's role.
+A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (browse with generated product images, reviews, wishlist, address book, cart with stock reservations, checkout, simulated payment) and an admin dashboard (products, orders, summary). What you see depends on the account's role.
 
 ![Storefront](docs/screenshots/storefront-shop.svg)
 
-![Admin summary](docs/screenshots/admin-summary.svg)
+![Product details and reviews](docs/screenshots/storefront-product.svg)
+
+![Cart with stock reservation countdown](docs/screenshots/storefront-cart.svg)
 
 ![Customer orders and simulated payment](docs/screenshots/storefront-orders.svg)
+
+![Wishlist](docs/screenshots/storefront-wishlist.svg)
+
+![Simulated email notifications](docs/screenshots/storefront-inbox.svg)
+
+![Admin summary](docs/screenshots/admin-summary.svg)
 
 ## What is in here
 
@@ -24,14 +32,20 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 
 - Register and log in; passwords hashed with ASP.NET Core Identity's `PasswordHasher`; JWT bearer tokens (15 minutes) with `Admin` and `Customer` roles.
 - Refresh tokens: login and register also return a refresh token (7 days, stored only as a SHA-256 hash). `POST /api/auth/refresh` rotates it; reusing an already-rotated token is rejected and ends all of that user's sessions. `POST /api/auth/logout` revokes it.
-- Rate limiting: `/api/auth/*` allows 10 requests per minute per client IP (`RateLimit:AuthPermitLimit`, `RateLimit:AuthWindowSeconds`); further requests get HTTP 429.
+- Rate limiting: `/api/auth/*` allows 10 requests per minute per client IP (`RateLimit:AuthPermitLimit`, `RateLimit:AuthWindowSeconds`); further requests get HTTP 429. The counters live in the database (fixed window), so instances sharing one database coordinate the limit; separate databases do not.
+- Product images: `GET /api/products/{id}/image` returns a generated SVG illustration (gradient plus the product's initials). There are no real product photos.
+- Reviews: one review per user per product (`GET`/`PUT`/`DELETE /api/products/{id}/reviews`), with an average rating and a verified-purchase badge for users who bought the product.
+- Wishlist: per-user saved products (`GET /api/wishlist`, `PUT`/`DELETE /api/wishlist/{productId}`).
+- Address book: per-user saved addresses with a default flag (`/api/addresses`); checkout accepts either a saved address id or a free-text address.
+- Stock reservations: adding an item to the cart holds its stock for 30 minutes (`CartItem.ReservedUntilUtc`), so another user cannot buy your reserved units; holds expire automatically and the cart shows the countdown. Checkout consumes the holds inside the same transaction.
+- Notifications: registering, ordering, paying and order-status changes create **simulated emails** stored in the database (`GET /api/notifications`). No real email is ever sent; a real provider would implement `INotificationService`.
 - Payments behind an `IPaymentProvider` interface. The only implementation is a **simulated provider that moves no money** (no payment account, no card network): token `tok_decline` is declined with HTTP 402, any other token succeeds. `POST /api/orders/{id}/pay` marks a pending order as Paid and stores the simulated reference. A real gateway would need its own implementation of the interface.
 - Products: public listing with text search, category and price filters and paging; admin-only create, update and delete.
 - Cart: per-user cart with stock checks.
 - Orders: checkout creates the order, reduces stock and clears the cart inside one database transaction; users only see their own orders.
 - Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count).
 
-**Storefront (customers)**: create an account or sign in, search products, add to cart, change quantities, place an order with a shipping address, and pay with the simulated provider (a "declined card" button shows the 402 path).
+**Storefront (customers)**: create an account or sign in, search products with generated images, open product details and write reviews, keep a wishlist, save addresses, add to cart (with a live stock-reservation countdown), check out with a saved or new address, and pay with the simulated provider (a "declined card" button shows the 402 path). Simulated emails for these actions appear in the Inbox tab.
 
 **Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles, product list with add, edit and delete, order list with status changes.
 
@@ -72,7 +86,7 @@ dotnet test                      # API: 25 tests
 cd dashboard && npm test         # web app: 12 tests
 ```
 
-The web app tests cover sign-in and sign-up, role-based screens, token refresh, the product and order screens, the cart and the simulated payment. The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
+The web app tests cover sign-in and sign-up, role-based screens, token refresh, the product and order screens, the cart (including the reservation countdown and saved-address checkout), reviews, the wishlist, the address book, notifications, and the simulated payment. The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, stock reservations (holds, expiry, checkout consumption), order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), reviews (one per user, verified purchase), the wishlist, the address book, notifications, and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
 
 ## Database notes
 
@@ -95,7 +109,14 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 | GET | `/api/cart` | Customer |
 | POST | `/api/cart/items` | Customer |
 | PUT, DELETE | `/api/cart/items/{productId}` | Customer |
-| POST | `/api/orders/checkout` | Customer |
+| POST | `/api/orders/checkout` | Customer (free-text or saved address) |
+| GET | `/api/products/{id}/image` | Public (generated SVG) |
+| GET, PUT, DELETE | `/api/products/{id}/reviews` | GET public; PUT/DELETE customer (own review) |
+| GET | `/api/wishlist` | Customer |
+| PUT, DELETE | `/api/wishlist/{productId}` | Customer |
+| GET, POST | `/api/addresses` | Customer |
+| PUT, DELETE | `/api/addresses/{id}` | Customer (own addresses) |
+| GET | `/api/notifications` | Customer (own simulated emails) |
 | GET | `/api/orders`, `/api/orders/{id}` | Customer (own orders) |
 | POST | `/api/orders/{id}/pay` | Customer (own orders, simulated provider) |
 | GET | `/api/admin/summary`, `/api/admin/orders` | Admin |
@@ -104,7 +125,8 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 ## Not done
 
 - Real payment processing: only the simulated provider exists. No money moves anywhere.
-- Product images, reviews, wishlists, email notifications, address book or stock reservations (stock is only reduced at checkout).
-- The rate limiter is in-memory and per instance, so it does not coordinate across several servers.
-- SQL Server has not been run against a real server (see above).
+- Emails are simulated: notifications are stored in the database and shown in the Inbox tab; nothing is sent.
+- Product images are generated placeholders (SVG initials), not real photos.
+- The rate limiter coordinates only across instances that share one database; fully separate databases would need a shared store such as Redis.
+- SQL Server has not been run against a real server (see above): its migrations are generated but unverified.
 - Deployment: this project is not deployed anywhere and runs locally only.
