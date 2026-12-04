@@ -29,8 +29,59 @@ type State = {
 export const DEMO_ADMIN = 'admin@demo.example'
 export const DEMO_CUSTOMER = 'customer@demo.example'
 export const DEMO_PASSWORD = 'demo1234'
-const KEY = 'ecommerce.demo.state.v1'
+const KEY = 'ecommerce.demo.state.v2'
 const now = () => new Date().toISOString()
+
+type Line = [number, number]
+const NAMES = ['Nour', 'Omar', 'Salma', 'Youssef', 'Mariam', 'Karim', 'Laila', 'Hassan']
+
+/** Extra past orders from other (fictional) customers, spread over two weeks so the admin charts have data. */
+function history(ago: (d: number) => string): Order[] {
+  const spec: [number, string, Line[]][] = [
+    [13, 'Delivered', [[7, 1]]], [12, 'Delivered', [[9, 2], [1, 1]]], [11, 'Delivered', [[13, 1]]],
+    [10, 'Delivered', [[15, 1], [16, 1]]], [9, 'Delivered', [[8, 1]]], [8, 'Cancelled', [[10, 2]]],
+    [7, 'Delivered', [[11, 1], [12, 1]]], [5, 'Delivered', [[3, 1]]], [4, 'Shipped', [[7, 2]]],
+    [3, 'Shipped', [[14, 2], [5, 1]]], [2, 'Paid', [[6, 1]]], [1, 'Paid', [[13, 1], [12, 1]]],
+    [1, 'Paid', [[9, 1]]], [0.2, 'Pending', [[15, 1]]],
+  ]
+  return spec.map(([d, status, lines], i) => {
+    const items = lines.map(([productId, quantity]) => {
+      const p = BASE_PRODUCTS.find((x) => x.id === productId)!
+      return { productId, productName: p.name, unitPrice: p.price, quantity }
+    })
+    return { id: 10 + i, owner: `shopper${i + 1}@demo.example`, createdAtUtc: ago(d), status, total: round(items.reduce((s, it) => s + it.unitPrice * it.quantity, 0)), shippingAddress: `${i + 3} Demo Street, Alexandria, Egypt`, items, paymentReference: status === 'Pending' || status === 'Cancelled' ? null : `sim_hist${String(i).padStart(4, '0')}` }
+  })
+}
+
+function seedReviews(ago: (d: number) => string): Review[] {
+  const spec: [number, number, string][] = [
+    [2, 5, 'Great typing feel for the price.'], [2, 4, 'Solid keyboard, a bit loud.'], [1, 4, 'Does the job, battery lasts.'],
+    [3, 5, 'Sharp and bright, easy setup.'], [3, 4, 'Great colours for the price.'], [7, 5, 'Comfortable for long calls.'],
+    [7, 4, 'Good sound and battery.'], [8, 5, 'Very clear for editing.'], [9, 4, 'Loud enough for the garden.'],
+    [9, 3, 'Fine, bass is average.'], [10, 3, 'Good but the case is bulky.'], [11, 5, 'Clean voice, plug and play.'],
+    [12, 4, 'Nice warm light.'], [13, 5, 'Comfortable and sturdy.'], [13, 4, 'Great chair, assembly takes a while.'],
+    [14, 4, 'Works with every game I tried.'], [15, 4, 'Tracks sleep and steps well.'], [16, 5, 'Battery lasts forever.'],
+    [5, 5, 'Folds flat, very stable.'], [6, 4, 'Sharp picture in daylight.'],
+  ]
+  return spec.map(([productId, rating, comment], i) => ({ id: 20 + i, productId, owner: `reviewer${i}@demo.example`, authorName: NAMES[i % NAMES.length], rating, comment, createdAtUtc: ago(1 + (i % 12)) }))
+}
+
+const BASE_PRODUCTS: P[] = [
+  { id: 1, name: 'Wireless Mouse', description: '', category: '', price: 19.99, stock: 0 },
+  { id: 3, name: '27-inch Monitor', description: '', category: '', price: 249, stock: 0 },
+  { id: 5, name: 'Foldable Laptop Stand', description: '', category: '', price: 29, stock: 0 },
+  { id: 6, name: 'HD Webcam', description: '', category: '', price: 54.9, stock: 0 },
+  { id: 7, name: 'Wireless Headphones', description: '', category: '', price: 89, stock: 0 },
+  { id: 8, name: 'Studio Headphones', description: '', category: '', price: 129, stock: 0 },
+  { id: 9, name: 'Bluetooth Speaker', description: '', category: '', price: 59.9, stock: 0 },
+  { id: 10, name: 'Wireless Earbuds', description: '', category: '', price: 49.5, stock: 0 },
+  { id: 11, name: 'USB Microphone', description: '', category: '', price: 74, stock: 0 },
+  { id: 12, name: 'Desk Lamp', description: '', category: '', price: 24.9, stock: 0 },
+  { id: 13, name: 'Office Chair', description: '', category: '', price: 189, stock: 0 },
+  { id: 14, name: 'Game Controller', description: '', category: '', price: 27.5, stock: 0 },
+  { id: 15, name: 'Smartwatch', description: '', category: '', price: 119, stock: 0 },
+  { id: 16, name: 'Fitness Band', description: '', category: '', price: 39.9, stock: 0 },
+]
 
 function seed(): State {
   const day = 86400000
@@ -46,14 +97,27 @@ function seed(): State {
       { id: 2, name: 'Mechanical Keyboard', description: 'Tenkeyless, brown switches', category: 'Accessories', price: 79.9, stock: 25 },
       { id: 3, name: '27-inch Monitor', description: '1440p IPS display', category: 'Displays', price: 249, stock: 10 },
       { id: 4, name: 'USB-C Hub', description: '7-in-1 hub with HDMI', category: 'Accessories', price: 34.5, stock: 4 },
+      { id: 5, name: 'Foldable Laptop Stand', description: 'Adjustable aluminium stand for laptops up to 17 inches', category: 'Accessories', price: 29, stock: 40 },
+      { id: 6, name: 'HD Webcam', description: '1080p webcam with a built-in microphone', category: 'Accessories', price: 54.9, stock: 18 },
+      { id: 7, name: 'Wireless Headphones', description: 'Bluetooth over-ear headphones, 30 hour battery', category: 'Audio', price: 89, stock: 22 },
+      { id: 8, name: 'Studio Headphones', description: 'Wired closed-back headphones for mixing and editing', category: 'Audio', price: 129, stock: 12 },
+      { id: 9, name: 'Bluetooth Speaker', description: 'Portable waterproof speaker', category: 'Audio', price: 59.9, stock: 30 },
+      { id: 10, name: 'Wireless Earbuds', description: 'True wireless earbuds with a charging case', category: 'Audio', price: 49.5, stock: 3 },
+      { id: 11, name: 'USB Microphone', description: 'Cardioid USB microphone for calls and streaming', category: 'Audio', price: 74, stock: 15 },
+      { id: 12, name: 'Desk Lamp', description: 'Adjustable desk lamp with a warm light', category: 'Home Office', price: 24.9, stock: 35 },
+      { id: 13, name: 'Office Chair', description: 'Ergonomic chair with adjustable height', category: 'Home Office', price: 189, stock: 8 },
+      { id: 14, name: 'Game Controller', description: 'Wired gamepad for PC', category: 'Gaming', price: 27.5, stock: 45 },
+      { id: 15, name: 'Smartwatch', description: 'Fitness and notification watch with heart rate sensor', category: 'Wearables', price: 119, stock: 14 },
+      { id: 16, name: 'Fitness Band', description: 'Slim activity tracker with a 14 day battery', category: 'Wearables', price: 39.9, stock: 28 },
     ],
     carts: {},
     orders: [
       { id: 1, owner: DEMO_CUSTOMER, createdAtUtc: ago(6), status: 'Delivered', total: 99.89, shippingAddress: '12 Nile Corniche, Cairo, Egypt', items: [{ productId: 2, productName: 'Mechanical Keyboard', unitPrice: 79.9, quantity: 1 }, { productId: 1, productName: 'Wireless Mouse', unitPrice: 19.99, quantity: 1 }], paymentReference: 'sim_demo0001' },
       { id: 2, owner: DEMO_CUSTOMER, createdAtUtc: ago(2), status: 'Shipped', total: 249, shippingAddress: '12 Nile Corniche, Cairo, Egypt', items: [{ productId: 3, productName: '27-inch Monitor', unitPrice: 249, quantity: 1 }], paymentReference: 'sim_demo0002' },
       { id: 3, owner: DEMO_CUSTOMER, createdAtUtc: ago(0.1), status: 'Pending', total: 34.5, shippingAddress: '12 Nile Corniche, Cairo, Egypt', items: [{ productId: 4, productName: 'USB-C Hub', unitPrice: 34.5, quantity: 1 }], paymentReference: null },
+      ...history(ago),
     ],
-    reviews: [{ id: 1, productId: 2, owner: DEMO_CUSTOMER, authorName: 'Demo Customer', rating: 5, comment: 'Great typing feel for the price.', createdAtUtc: ago(4) }],
+    reviews: seedReviews(ago),
     wishlists: { [DEMO_CUSTOMER]: [3] },
     addresses: [{ id: 1, owner: DEMO_CUSTOMER, label: 'Home', line1: '12 Nile Corniche', city: 'Cairo', country: 'Egypt', isDefault: true }],
     notes: [{ id: 1, owner: DEMO_CUSTOMER, subject: 'Welcome to the demo store', body: 'This is a simulated notification. No email is sent from the demo.', createdAtUtc: ago(6) }],
@@ -109,7 +173,9 @@ function cartView(email: string) {
   })
   return { lines, total: round(lines.reduce((s, l) => s + l.lineTotal, 0)), reservedUntilUtc: lines.length ? new Date(Date.now() + 15 * 60000).toISOString() : null }
 }
-const round = (n: number) => Math.round(n * 100) / 100
+function round(n: number) {
+  return Math.round(n * 100) / 100
+}
 const note = (owner: string, subject: string, body: string) => state.notes.unshift({ id: nextId(), owner, subject, body, createdAtUtc: now() })
 
 function reviewList(productId: number, me: string) {
@@ -121,7 +187,39 @@ function reviewList(productId: number, me: string) {
     count: reviews.length,
   }
 }
-const orderView = (o: Order) => ({ id: o.id, createdAtUtc: o.createdAtUtc, status: o.status, total: o.total, shippingAddress: o.shippingAddress, items: o.items, paymentReference: o.paymentReference })
+const RANK: Record<string, number> = { Pending: 0, Paid: 1, Shipped: 2, Delivered: 3 }
+function timeline(o: Order) {
+  if (o.status === 'Cancelled') return [{ step: 'Order placed', reached: true, atUtc: o.createdAtUtc }, { step: 'Cancelled', reached: true, atUtc: null }]
+  const r = RANK[o.status] ?? 0
+  return [
+    { step: 'Order placed', reached: true, atUtc: o.createdAtUtc },
+    { step: 'Payment received', reached: r >= 1, atUtc: null },
+    { step: 'Shipped', reached: r >= 2, atUtc: null },
+    { step: 'Delivered', reached: r >= 3, atUtc: null },
+  ]
+}
+const orderView = (o: Order) => {
+  const subtotal = round(o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0))
+  return { id: o.id, createdAtUtc: o.createdAtUtc, status: o.status, total: o.total, shippingAddress: o.shippingAddress, items: o.items, paymentReference: o.paymentReference, subtotal, discount: round(subtotal - o.total), timeline: timeline(o) }
+}
+
+const COUPONS = [
+  { code: 'WELCOME10', percent: 10, amount: 0, min: 0 },
+  { code: 'TECH15', percent: 15, amount: 0, min: 50 },
+  { code: 'SAVE20', percent: 0, amount: 20, min: 100 },
+]
+function couponDiscount(code: string, subtotal: number): { code: string; discount: number } {
+  const c = COUPONS.find((x) => x.code === code.trim().toUpperCase())
+  if (!c) throw new HttpError(400, 'That coupon code is not valid.')
+  if (subtotal < c.min) throw new HttpError(400, `${c.code} needs a subtotal of at least ${c.min.toFixed(2)} USD.`)
+  const d = c.percent > 0 ? round((subtotal * c.percent) / 100) : c.amount
+  return { code: c.code, discount: Math.min(d, subtotal) }
+}
+function ratingOf(productId: number) {
+  const rs = state.reviews.filter((r) => r.productId === productId)
+  return { averageRating: rs.length ? Math.round((rs.reduce((s, r) => s + r.rating, 0) / rs.length) * 10) / 10 : 0, reviewCount: rs.length }
+}
+const withRating = (p: P) => ({ ...p, ...ratingOf(p.id) })
 
 function route(method: string, url: URL, body: Json, token: string | null): { status: number; body?: unknown } {
   const path = url.pathname.replace(/^\/api/, '')
@@ -148,10 +246,37 @@ function route(method: string, url: URL, body: Json, token: string | null): { st
 
   if (is('GET', '/products')) {
     const q = (url.searchParams.get('search') ?? '').toLowerCase()
+    const category = (url.searchParams.get('category') ?? '').toLowerCase()
+    const num = (k: string) => (url.searchParams.has(k) ? Number(url.searchParams.get(k)) : undefined)
+    const [minPrice, maxPrice, minRating] = [num('minPrice'), num('maxPrice'), num('minRating')]
+    const sort = url.searchParams.get('sort') ?? 'name'
     const page = Number(url.searchParams.get('page') ?? 1)
-    const pageSize = Number(url.searchParams.get('pageSize') ?? 50)
-    const all = state.products.filter((p) => !q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q))
+    const pageSize = Math.min(100, Number(url.searchParams.get('pageSize') ?? 20))
+    const all = state.products
+      .filter((p) => !q || `${p.name} ${p.description}`.toLowerCase().includes(q))
+      .filter((p) => !category || p.category.toLowerCase() === category)
+      .filter((p) => (minPrice === undefined || p.price >= minPrice) && (maxPrice === undefined || p.price <= maxPrice))
+      .map(withRating)
+      .filter((p) => minRating === undefined || p.averageRating >= minRating)
+    const byName = (a: P, b: P) => a.name.localeCompare(b.name)
+    all.sort(
+      sort === 'price_asc' ? (a, b) => a.price - b.price || a.id - b.id
+      : sort === 'price_desc' ? (a, b) => b.price - a.price || a.id - b.id
+      : sort === 'rating' ? (a, b) => b.averageRating - a.averageRating || byName(a, b)
+      : sort === 'newest' ? (a, b) => b.id - a.id
+      : byName,
+    )
     return ok({ items: all.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: all.length })
+  }
+  if (is('GET', '/products/categories')) {
+    const counts = new Map<string, number>()
+    state.products.forEach((p) => counts.set(p.category, (counts.get(p.category) ?? 0) + 1))
+    return ok([...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => ({ name, count })))
+  }
+  if (is('GET', '/products/\\d+')) {
+    const p = state.products.find((x) => x.id === idAt(1))
+    if (!p) throw new HttpError(404, 'Product not found')
+    return ok(withRating(p))
   }
   const me = () => who(token)
   const validProduct = (b: Json) => {
@@ -198,6 +323,14 @@ function route(method: string, url: URL, body: Json, token: string | null): { st
   }
 
   if (is('GET', '/cart')) return ok(cartView(me().email))
+  if (is('POST', '/cart/quote')) {
+    const u = me()
+    const cart = cartView(u.email)
+    const code = String(body.couponCode ?? '').trim()
+    if (!code || !cart.lines.length) return ok(cart)
+    const { code: normal, discount } = couponDiscount(code, cart.total)
+    return ok({ ...cart, total: round(cart.total - discount), discount, couponCode: normal })
+  }
   if (is('POST', '/cart/items')) {
     const u = me()
     const p = state.products.find((x) => x.id === Number(body.productId))
@@ -236,12 +369,14 @@ function route(method: string, url: URL, body: Json, token: string | null): { st
       address = `${a.line1}, ${a.city}, ${a.country}`
     }
     if (!address) throw new HttpError(400, 'A shipping address is required')
+    const code = String(body.couponCode ?? '').trim()
+    const discount = code ? couponDiscount(code, cart.total).discount : 0
     for (const l of cart.lines) {
       const p = state.products.find((x) => x.id === l.productId)!
       if (l.quantity > p.stock) throw new HttpError(409, `Only ${p.stock} of ${p.name} in stock`)
     }
     for (const l of cart.lines) state.products.find((x) => x.id === l.productId)!.stock -= l.quantity
-    const o: Order = { id: nextId(), owner: u.email, createdAtUtc: now(), status: 'Pending', total: cart.total, shippingAddress: address, items: cart.lines.map((l) => ({ productId: l.productId, productName: l.name, unitPrice: l.unitPrice, quantity: l.quantity })), paymentReference: null }
+    const o: Order = { id: nextId(), owner: u.email, createdAtUtc: now(), status: 'Pending', total: round(cart.total - discount), shippingAddress: address, items: cart.lines.map((l) => ({ productId: l.productId, productName: l.name, unitPrice: l.unitPrice, quantity: l.quantity })), paymentReference: null }
     state.orders.unshift(o)
     state.carts[u.email] = {}
     note(u.email, `Order #${o.id} placed`, 'Simulated notification. Pay with the simulated token on the My orders page.')
@@ -267,8 +402,29 @@ function route(method: string, url: URL, body: Json, token: string | null): { st
 
   if (is('GET', '/admin/summary')) {
     adminOnly(me())
-    const paid = state.orders.filter((o) => o.status !== 'Pending' && o.status !== 'Cancelled')
+    const paid = state.orders.filter((o) => o.status !== 'Cancelled')
     return ok({ productCount: state.products.length, orderCount: state.orders.length, revenue: round(paid.reduce((s, o) => s + o.total, 0)), lowStockProducts: state.products.filter((p) => p.stock <= 5).length })
+  }
+  if (is('GET', '/admin/analytics')) {
+    adminOnly(me())
+    const counted = state.orders.filter((o) => o.status !== 'Cancelled')
+    const start = new Date()
+    start.setUTCHours(0, 0, 0, 0)
+    const revenueByDay = Array.from({ length: 14 }, (_, i) => {
+      const day = new Date(start.getTime() - (13 - i) * 86400000).toISOString().slice(0, 10)
+      const of = counted.filter((o) => o.createdAtUtc.slice(0, 10) === day)
+      return { date: day, revenue: round(of.reduce((s, o) => s + o.total, 0)), orders: of.length }
+    })
+    const byProduct = new Map<string, { units: number; revenue: number }>()
+    counted.flatMap((o) => o.items).forEach((i) => {
+      const cur = byProduct.get(i.productName) ?? { units: 0, revenue: 0 }
+      byProduct.set(i.productName, { units: cur.units + i.quantity, revenue: round(cur.revenue + i.unitPrice * i.quantity) })
+    })
+    const topProducts = [...byProduct].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
+    const counts = new Map<string, number>()
+    state.orders.forEach((o) => counts.set(o.status, (counts.get(o.status) ?? 0) + 1))
+    const ordersByStatus = [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([status, count]) => ({ status, count }))
+    return ok({ revenueByDay, topProducts, ordersByStatus })
   }
   if (is('GET', '/admin/orders')) {
     adminOnly(me())
@@ -352,13 +508,15 @@ export function handleDemoRequest(method: string, rawUrl: string, bodyText: stri
   }
 }
 
-export function productPhoto(productId: number): string {
+/** Photo gallery for a product; products without photos (added in the admin) get a generated placeholder. */
+export function productImages(productId: number): string[] {
   const p = state.products.find((x) => x.id === productId)
-  const photo = p && photos[p.name]
-  if (photo) return photo
+  const list = p && photos[p.name]
+  if (list && list.length) return list
   const initial = encodeURIComponent((p?.name ?? '?').slice(0, 2).toUpperCase())
-  return `data:image/svg+xml;utf8,${`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200'><rect width='300' height='200' fill='%23dbe4f0'/><text x='150' y='115' font-size='56' text-anchor='middle' fill='%2334507a' font-family='sans-serif'>${initial}</text></svg>`}`
+  return [`data:image/svg+xml;utf8,${`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200'><rect width='300' height='200' fill='%23dbe4f0'/><text x='150' y='115' font-size='56' text-anchor='middle' fill='%2334507a' font-family='sans-serif'>${initial}</text></svg>`}`]
 }
+export const productPhoto = (productId: number): string => productImages(productId)[0]
 
 export function installDemoApi() {
   const realFetch = window.fetch.bind(window)
