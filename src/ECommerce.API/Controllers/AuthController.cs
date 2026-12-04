@@ -6,7 +6,6 @@ namespace ECommerce.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
