@@ -145,18 +145,27 @@ public class NotificationService : INotificationService
 {
     private readonly ECommerceDbContext _db;
     private readonly ILogger<NotificationService> _logger;
+    private readonly IEmailSender? _email;
 
-    public NotificationService(ECommerceDbContext db, ILogger<NotificationService> logger)
+    public NotificationService(ECommerceDbContext db, ILogger<NotificationService> logger, IEmailSender? email = null)
     {
         _db = db;
         _logger = logger;
+        _email = email;
     }
 
+    /// <summary>Stores the notification and hands it to the configured email transport (the file transport by default; nothing is emailed to real people).</summary>
     public async Task NotifyAsync(int userId, string subject, string body)
     {
         _db.Notifications.Add(new Notification { UserId = userId, Subject = subject, Body = body, CreatedAtUtc = DateTime.UtcNow });
         await _db.SaveChangesAsync();
-        _logger.LogInformation("SIMULATED EMAIL to user {UserId}: {Subject} (nothing was sent)", userId, subject);
+        if (_email is not null)
+        {
+            var toEmail = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync();
+            if (toEmail is not null)
+                await _email.SendAsync(toEmail, subject, body);
+        }
+        _logger.LogInformation("Notification for user {UserId}: {Subject}", userId, subject);
     }
 
     public async Task<IReadOnlyList<NotificationDto>> ListAsync(int userId) =>
