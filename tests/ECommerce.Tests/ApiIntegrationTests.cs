@@ -16,6 +16,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789abcdef");
+        builder.UseSetting("Database:Migrate", "true");
         builder.UseSetting("Seed:Enabled", "true");
         builder.UseSetting("Seed:AdminEmail", "admin@test.local");
         builder.UseSetting("Seed:AdminPassword", "Admin#Test123");
