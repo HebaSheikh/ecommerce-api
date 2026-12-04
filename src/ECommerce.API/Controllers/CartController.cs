@@ -17,6 +17,10 @@ public class CartController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<CartDto>> Get() => Ok(await _cart.GetAsync(this.CurrentUserId()));
 
+    [HttpPost("quote")]
+    public async Task<ActionResult<CartDto>> Quote(QuoteRequest request) =>
+        Ok(await _cart.QuoteAsync(this.CurrentUserId(), request.CouponCode));
+
     [HttpPost("items")]
     public async Task<ActionResult<CartDto>> Add(CartItemRequest request) =>
         Ok(await _cart.AddAsync(this.CurrentUserId(), request));
