@@ -34,6 +34,35 @@ describe('api client', () => {
     expect(headers.get('Authorization')).toBe('Bearer tok')
   })
 
+  it('refreshes an expired access token once and retries the request', async () => {
+    tokenStore.set('old')
+    tokenStore.setRefresh('r1')
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ token: 'new', refreshToken: 'r2' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ productCount: 1, orderCount: 0, revenue: 0, lowStockProducts: 0 }) })
+    vi.stubGlobal('fetch', fn)
+    const summary = await api.summary()
+    expect(summary.productCount).toBe(1)
+    expect(tokenStore.get()).toBe('new')
+    expect(tokenStore.getRefresh()).toBe('r2')
+    expect(fn).toHaveBeenCalledTimes(3)
+    tokenStore.clear()
+  })
+
+  it('clears the session when the refresh token is rejected', async () => {
+    tokenStore.set('old')
+    tokenStore.setRefresh('bad')
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+    vi.stubGlobal('fetch', fn)
+    await expect(api.summary()).rejects.toBeInstanceOf(ApiError)
+    expect(tokenStore.get()).toBeNull()
+  })
+
   it('formats money', () => {
     expect(money(1234.5)).toBe('$1,234.50')
   })
