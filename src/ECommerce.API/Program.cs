@@ -16,7 +16,13 @@ if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
         "Jwt:Key must be set to a secret of at least 32 characters (environment variable Jwt__Key or user secrets).");
 
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+
+// Browser clients (such as the admin dashboard) are only allowed from origins listed in Cors:AllowedOrigins.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+if (allowedOrigins.Length > 0)
+    builder.Services.AddCors(o => o.AddPolicy("Dashboard", p => p.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -67,19 +73,25 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+if (allowedOrigins.Length > 0) app.UseCors("Dashboard");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// Demo data and schema creation are opt-in (on by default only in Development).
+// Apply EF Core migrations on startup when Database:Migrate is true (set in Development; opt-in elsewhere).
+if (app.Configuration.GetValue<bool>("Database:Migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ECommerceDbContext>().Database.MigrateAsync();
+}
+
+// Demo catalogue and the first admin account are opt-in. The admin is only created when both
+// Seed:AdminEmail and Seed:AdminPassword are supplied (environment variables or user secrets).
 if (app.Configuration.GetValue<bool>("Seed:Enabled"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
-    var email = app.Configuration["Seed:AdminEmail"] ?? "admin@example.com";
-    var password = app.Configuration["Seed:AdminPassword"]
-                   ?? throw new InvalidOperationException("Seed:AdminPassword is required when Seed:Enabled is true.");
-    await DbSeeder.SeedAsync(db, email, password);
+    await DbSeeder.SeedAsync(db, app.Configuration["Seed:AdminEmail"], app.Configuration["Seed:AdminPassword"]);
 }
 
 app.Run();
