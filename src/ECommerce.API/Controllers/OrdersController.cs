@@ -29,4 +29,12 @@ public class OrdersController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<OrderDto>> Get(int id) =>
         Ok(await _orders.GetForUserAsync(this.CurrentUserId(), id));
+
+    /// <summary>
+    /// Pays a pending order through the configured payment provider. The only provider in this
+    /// repository is a simulation: no money moves. Token "tok_decline" is declined, anything else succeeds.
+    /// </summary>
+    [HttpPost("{id:int}/pay")]
+    public async Task<ActionResult<OrderDto>> Pay(int id, PayRequest request) =>
+        Ok(await _orders.PayAsync(this.CurrentUserId(), id, request.PaymentToken));
 }
