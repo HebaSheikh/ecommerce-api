@@ -6,14 +6,16 @@ namespace ECommerce.Infrastructure.Data;
 
 public static class DbSeeder
 {
-    /// <summary>Creates the schema and inserts demo data when the database is empty. Development use only.</summary>
-    public static async Task SeedAsync(ECommerceDbContext db, string adminEmail, string adminPassword)
+    /// <summary>
+    /// Inserts demo products when the catalogue is empty and, only if credentials are supplied,
+    /// creates the first admin user. The database schema must already exist (apply migrations first).
+    /// </summary>
+    public static async Task SeedAsync(ECommerceDbContext db, string? adminEmail, string? adminPassword)
     {
-        await db.Database.EnsureCreatedAsync();
-
-        if (!await db.Users.AnyAsync())
+        if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword)
+            && !await db.Users.AnyAsync(u => u.Role == Roles.Admin))
         {
-            var admin = new User { Email = adminEmail, FullName = "Store Admin", Role = Roles.Admin };
+            var admin = new User { Email = adminEmail.Trim().ToLowerInvariant(), FullName = "Store Admin", Role = Roles.Admin };
             admin.PasswordHash = new PasswordHasher<User>().HashPassword(admin, adminPassword);
             db.Users.Add(admin);
         }
