@@ -3,11 +3,13 @@ import { api, tokenStore } from './api'
 import { LoginForm } from './LoginForm'
 import { OrdersPage } from './OrdersPage'
 import { ProductsPage } from './ProductsPage'
+import { AddressesPage, NotificationsPage, WishlistPage } from './AccountPages'
 import { CartPage, MyOrdersPage, ShopPage } from './Storefront'
 import { SummaryPage } from './SummaryPage'
+import { ToastHost } from './ui'
 
 const adminTabs = ['Summary', 'Products', 'Orders'] as const
-const shopTabs = ['Shop', 'Cart', 'My orders'] as const
+const shopTabs = ['Shop', 'Wishlist', 'Cart', 'My orders', 'Addresses', 'Inbox'] as const
 type Tab = (typeof adminTabs)[number] | (typeof shopTabs)[number]
 
 export default function App() {
@@ -16,7 +18,10 @@ export default function App() {
   const [cartCount, setCartCount] = useState(0)
 
   const refreshCartCount = useCallback(() => {
-    api.cart().then((c) => setCartCount(c.lines.reduce((n, l) => n + l.quantity, 0))).catch(() => undefined)
+    api
+      .cart()
+      .then((c) => setCartCount(c.lines.reduce((n, l) => n + l.quantity, 0)))
+      .catch(() => undefined)
   }, [])
 
   useEffect(() => {
@@ -25,13 +30,18 @@ export default function App() {
 
   if (!role) {
     return (
-      <LoginForm
-        onLoggedIn={() => {
-          const r = tokenStore.getRole() ?? 'Admin'
-          setRole(r)
-          setTab(r === 'Admin' ? 'Summary' : 'Shop')
-        }}
-      />
+      <div className="layout">
+        <main className="centered">
+          <LoginForm
+            onLoggedIn={() => {
+              const r = tokenStore.getRole() ?? 'Admin'
+              setRole(r)
+              setTab(r === 'Admin' ? 'Summary' : 'Shop')
+            }}
+          />
+        </main>
+        <ToastHost />
+      </div>
     )
   }
 
@@ -42,15 +52,23 @@ export default function App() {
   return (
     <div className="layout">
       <header>
-        <strong>{isAdmin ? 'E-Commerce admin' : 'E-Commerce store'}</strong>
-        <nav>
+        <strong className="brand">{isAdmin ? 'E-Commerce admin' : 'E-Commerce store'}</strong>
+        <nav aria-label="Main">
           {tabs.map((t) => (
             <button key={t} className={t === current ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
               {t === 'Cart' && cartCount > 0 ? `Cart (${cartCount})` : t}
             </button>
           ))}
         </nav>
-        <button className="secondary" onClick={() => { api.logout(); setRole(null) }}>Sign out</button>
+        <button
+          className="secondary"
+          onClick={() => {
+            api.logout()
+            setRole(null)
+          }}
+        >
+          Sign out
+        </button>
       </header>
       <main>
         <h1>{current}</h1>
@@ -58,9 +76,13 @@ export default function App() {
         {current === 'Products' && <ProductsPage />}
         {current === 'Orders' && <OrdersPage />}
         {current === 'Shop' && <ShopPage onCartChanged={refreshCartCount} />}
+        {current === 'Wishlist' && <WishlistPage onCartChanged={refreshCartCount} />}
         {current === 'Cart' && <CartPage onChanged={refreshCartCount} onOrdered={() => setTab('My orders')} />}
         {current === 'My orders' && <MyOrdersPage />}
+        {current === 'Addresses' && <AddressesPage />}
+        {current === 'Inbox' && <NotificationsPage />}
       </main>
+      <ToastHost />
     </div>
   )
 }
