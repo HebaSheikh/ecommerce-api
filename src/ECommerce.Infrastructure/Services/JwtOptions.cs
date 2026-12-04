@@ -7,5 +7,6 @@ public class JwtOptions
     public string Audience { get; set; } = "ECommerce.Clients";
     /// <summary>Signing key, at least 32 characters. Supply it through configuration or environment, never commit a real one.</summary>
     public string Key { get; set; } = string.Empty;
-    public int ExpiryMinutes { get; set; } = 60;
+    public int ExpiryMinutes { get; set; } = 15;
+    public int RefreshTokenDays { get; set; } = 7;
 }
