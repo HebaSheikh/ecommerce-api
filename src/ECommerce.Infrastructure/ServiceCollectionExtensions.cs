@@ -31,6 +31,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<ICartService, CartService>();
+        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IWishlistService, WishlistService>();
+        services.AddScoped<IAddressService, AddressService>();
+        services.AddScoped<INotificationService, NotificationService>();
         services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
         services.AddScoped<IOrderService, OrderService>();
         return services;
