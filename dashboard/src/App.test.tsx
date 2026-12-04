@@ -68,6 +68,7 @@ describe('Storefront', () => {
         calls.push(`${init?.method ?? 'GET'} ${url}`)
         const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
         if (url.startsWith('/api/auth/register')) return json({ token: 't', email: 'c@x.y', role: 'Customer', refreshToken: 'r' })
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json({ items: [{ id: 3, name: 'USB-C Hub', description: 'Hub', category: 'Accessories', price: 34.5, stock: 3 }], page: 1, pageSize: 50, totalCount: 1 })
         if (url.startsWith('/api/cart')) return json({ lines: [], total: 0 })
         return { ok: false, status: 404, json: async () => ({ detail: 'nope' }) }
@@ -80,6 +81,7 @@ describe('Storefront', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'c@x.y')
     await userEvent.type(screen.getByLabelText('Password'), 'Passw0rd!')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Shop' }))
     expect(await screen.findByText('USB-C Hub')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Summary' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Add USB-C Hub to cart' }))
@@ -99,6 +101,7 @@ describe('Storefront', () => {
         if (url.startsWith('/api/orders/9/pay') && init?.method === 'POST') return json({ ...order, status: 'Paid', paymentReference: 'sim_abc' })
         if (url.startsWith('/api/orders')) return json([order])
         if (url.startsWith('/api/cart')) return json({ lines: [], total: 0 })
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json({ items: [], page: 1, pageSize: 50, totalCount: 0 })
         return { ok: false, status: 404, json: async () => ({}) }
       }),
@@ -107,7 +110,7 @@ describe('Storefront', () => {
     await userEvent.click(screen.getByRole('button', { name: 'My orders' }))
     expect(await screen.findByText('Payments here are simulated. No real money or card is involved.')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Pay (simulated)' }))
-    expect(await screen.findByText('sim_abc')).toBeInTheDocument()
+    expect(await screen.findByText('Payment ref sim_abc')).toBeInTheDocument()
     tokenStore.clear()
   })
 })
