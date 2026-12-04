@@ -27,3 +27,12 @@ button.tab.active { background: #374151; color: #fff; }
 .product-form h2, .product-form .row { grid-column: 1 / -1; }
 .login { max-width: 340px; margin: 12vh auto; }
 .error { color: #b91c1c; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.product h3 { margin: 0.25rem 0; }
+.muted { color: #6b7280; font-size: 0.9rem; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.toolbar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.toolbar input { flex: 1; }
+.notice { color: #1d4ed8; }
+.qty { width: 4.5rem; }
