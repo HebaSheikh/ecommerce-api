@@ -21,9 +21,9 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<ECommerceDbContext>(options =>
         {
             if (provider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
-                options.UseSqlServer(connection);
+                options.UseSqlServer(connection, o => o.MigrationsAssembly("ECommerce.Migrations.SqlServer"));
             else
-                options.UseSqlite(connection);
+                options.UseSqlite(connection, o => o.MigrationsAssembly("ECommerce.Migrations.Sqlite"));
         });
 
         services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
