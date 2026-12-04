@@ -20,10 +20,12 @@ describe('api client', () => {
     expect(tokenStore.get()).toBe('abc')
   })
 
-  it('rejects customer accounts and keeps no token', async () => {
-    mockFetch(200, { token: 'abc', email: 'a@b.c', role: 'Customer' })
-    await expect(api.login('a@b.c', 'pw')).rejects.toBeInstanceOf(ApiError)
-    expect(tokenStore.get()).toBeNull()
+  it('stores the role and refresh token after a customer registers', async () => {
+    mockFetch(201, { token: 'abc', email: 'a@b.c', role: 'Customer', refreshToken: 'r' })
+    await api.register('A B', 'a@b.c', 'Passw0rd!')
+    expect(tokenStore.getRole()).toBe('Customer')
+    expect(tokenStore.getRefresh()).toBe('r')
+    tokenStore.clear()
   })
 
   it('sends the bearer token and surfaces the problem detail on errors', async () => {
