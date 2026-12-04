@@ -1,6 +1,12 @@
-# E-Commerce API and admin dashboard
+# E-Commerce API, storefront and admin dashboard
 
-A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and a React admin dashboard for managing products and orders.
+A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (browse, cart, checkout, simulated payment) and an admin dashboard (products, orders, summary). What you see depends on the account's role.
+
+![Storefront](docs/screenshots/storefront-shop.svg)
+
+![Admin summary](docs/screenshots/admin-summary.svg)
+
+![Customer orders and simulated payment](docs/screenshots/storefront-orders.svg)
 
 ## What is in here
 
@@ -12,7 +18,7 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and a React 
 | `src/ECommerce.Migrations.Sqlite` | EF Core migrations for SQLite |
 | `src/ECommerce.Migrations.SqlServer` | EF Core migrations for SQL Server (generated, see the note below) |
 | `tests/ECommerce.Tests` | xUnit unit and integration tests |
-| `dashboard` | React + TypeScript admin dashboard (Vite) |
+| `dashboard` | React + TypeScript app (Vite): customer storefront and admin dashboard |
 
 **API features**
 
@@ -25,7 +31,9 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and a React 
 - Orders: checkout creates the order, reduces stock and clears the cart inside one database transaction; users only see their own orders.
 - Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count).
 
-**Dashboard features**: admin sign-in (with automatic refresh-token renewal), summary tiles, product list with add, edit and delete, order list with status changes.
+**Storefront (customers)**: create an account or sign in, search products, add to cart, change quantities, place an order with a shipping address, and pay with the simulated provider (a "declined card" button shows the 402 path).
+
+**Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles, product list with add, edit and delete, order list with status changes.
 
 ## Run it locally
 
@@ -47,7 +55,7 @@ In Development the app applies the EF Core migrations to a local SQLite file (`e
 
 Environment variables work as well (`Jwt__Key`, `Seed__AdminEmail`, `Seed__AdminPassword`). Without `Jwt:Key` the API refuses to start. Outside Development, set `Database__Migrate=true` to apply migrations at startup, and `Seed__Enabled=true` if you want the demo products and first admin.
 
-### 2. The dashboard
+### 2. The web app (storefront and dashboard)
 
 ```bash
 cd dashboard
@@ -55,16 +63,16 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` and sign in with the admin email and password you set. The dev server forwards `/api` calls to `http://localhost:5142`; set `API_TARGET` to use another address.
+Open `http://localhost:5173`. Customers use "Create an account"; the admin signs in with the email and password you set. The dev server forwards `/api` calls to `http://localhost:5142`; set `API_TARGET` to use another address.
 
 ## Tests and CI
 
 ```bash
 dotnet test                      # API: 25 tests
-cd dashboard && npm test         # dashboard: 10 tests
+cd dashboard && npm test         # web app: 12 tests
 ```
 
-The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
+The web app tests cover sign-in and sign-up, role-based screens, token refresh, the product and order screens, the cart and the simulated payment. The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
 
 ## Database notes
 
@@ -96,7 +104,7 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 ## Not done
 
 - Real payment processing: only the simulated provider exists. No money moves anywhere.
-- A customer-facing storefront (the dashboard is admin only).
+- Product images, reviews, wishlists, email notifications, address book or stock reservations (stock is only reduced at checkout).
 - The rate limiter is in-memory and per instance, so it does not coordinate across several servers.
 - SQL Server has not been run against a real server (see above).
 - Deployment: this project is not deployed anywhere and runs locally only.
