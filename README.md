@@ -32,13 +32,13 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 
 - Register and log in; passwords hashed with ASP.NET Core Identity's `PasswordHasher`; JWT bearer tokens (15 minutes) with `Admin` and `Customer` roles.
 - Refresh tokens: login and register also return a refresh token (7 days, stored only as a SHA-256 hash). `POST /api/auth/refresh` rotates it; reusing an already-rotated token is rejected and ends all of that user's sessions. `POST /api/auth/logout` revokes it.
-- Rate limiting: `/api/auth/*` allows 10 requests per minute per client IP (`RateLimit:AuthPermitLimit`, `RateLimit:AuthWindowSeconds`); further requests get HTTP 429. The counters live in the database (fixed window), so instances sharing one database coordinate the limit; separate databases do not.
-- Product images: `GET /api/products/{id}/image` returns a generated SVG illustration (gradient plus the product's initials). There are no real product photos.
+- Rate limiting: `/api/auth/*` allows 10 requests per minute per client IP (`RateLimit:AuthPermitLimit`, `RateLimit:AuthWindowSeconds`); further requests get HTTP 429. The counters live behind a pluggable `IRateLimitStore` (fixed window). The default `Database` store keeps them in the application's database, so instances sharing one database coordinate the limit. Setting `RateLimit:Store` to `Redis` plus `RateLimit:RedisConnection` switches to the provided Redis store (INCR with key expiry) for instances with separate databases. The Redis store is unit-tested against a fake Redis client; it has not been run against a real Redis server here.
+- Product images: `GET /api/products/{id}/image` returns a real, freely licensed photo for the seeded demo products (embedded in the repository; credits and licenses below) and a generated SVG illustration (gradient plus the product's initials) for any other product.
 - Reviews: one review per user per product (`GET`/`PUT`/`DELETE /api/products/{id}/reviews`), with an average rating and a verified-purchase badge for users who bought the product.
 - Wishlist: per-user saved products (`GET /api/wishlist`, `PUT`/`DELETE /api/wishlist/{productId}`).
 - Address book: per-user saved addresses with a default flag (`/api/addresses`); checkout accepts either a saved address id or a free-text address.
 - Stock reservations: adding an item to the cart holds its stock for 30 minutes (`CartItem.ReservedUntilUtc`), so another user cannot buy your reserved units; holds expire automatically and the cart shows the countdown. Checkout consumes the holds inside the same transaction.
-- Notifications: registering, ordering, paying and order-status changes create **simulated emails** stored in the database (`GET /api/notifications`). No real email is ever sent; a real provider would implement `INotificationService`.
+- Notifications: registering, ordering, paying and order-status changes create notifications stored in the database (`GET /api/notifications`) and hand them to a pluggable email transport behind `IEmailSender`. The default `File` transport writes each message as an `.eml` file into a local outbox (`Email:OutboxPath`, default `email-outbox/`) so you can open it in a mail client - **nothing is sent anywhere**. Setting `Email:Transport` to `Smtp` sends through an SMTP server you configure yourself (`Email:Smtp:Host/Port/User/Password`, from environment variables or user secrets; there are no credentials in the repository). Point it at your own server or a capture tool such as Papercut/Mailpit, not at real people.
 - Payments behind an `IPaymentProvider` interface. The only implementation is a **simulated provider that moves no money** (no payment account, no card network): token `tok_decline` is declined with HTTP 402, any other token succeeds. `POST /api/orders/{id}/pay` marks a pending order as Paid and stores the simulated reference. A real gateway would need its own implementation of the interface.
 - Products: public listing with text search, category and price filters and paging; admin-only create, update and delete.
 - Cart: per-user cart with stock checks.
@@ -122,11 +122,21 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 | GET | `/api/admin/summary`, `/api/admin/orders` | Admin |
 | PUT | `/api/admin/orders/{id}/status` | Admin |
 
+## Image credits
+
+The seeded demo products show freely licensed photos from Wikimedia Commons, embedded in `src/ECommerce.API/Controllers/ProductPhotos.cs`:
+
+- "Wireless Mouse": [A black wireless computer mouse](https://commons.wikimedia.org/wiki/File:A_black_wireless_computer_mouse.jpg) by Pixloom, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "Mechanical Keyboard": [Beautiful Mechanical Keyboard](https://commons.wikimedia.org/wiki/File:Beautiful_Mechanical_Keyboard.jpg) by Anirban Saha, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- "27-inch Monitor": [ASUS PB278Q](https://commons.wikimedia.org/wiki/File:ASUS_PB278Q_(PXL_20250914_223256075).jpg) by Hayden Schiff, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- "USB-C Hub": [USB-C Digital AV Multiport Adapter](https://commons.wikimedia.org/wiki/File:USB-C_Digital_AV_Multiport_Adapter.jpeg) by Thefreeencyclopedia1, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Any product you add yourself gets a generated SVG illustration instead.
+
 ## Not done
 
 - Real payment processing: only the simulated provider exists. No money moves anywhere.
-- Emails are simulated: notifications are stored in the database and shown in the Inbox tab; nothing is sent.
-- Product images are generated placeholders (SVG initials), not real photos.
-- The rate limiter coordinates only across instances that share one database; fully separate databases would need a shared store such as Redis.
+- Emails are not delivered to real inboxes: the default transport writes .eml files, and the SMTP transport is for your own server or a capture tool.
+- The Redis rate-limit store is provided and unit-tested but not verified against a running Redis server.
 - SQL Server has not been run against a real server (see above): its migrations are generated but unverified.
 - Deployment: this project is not deployed anywhere and runs locally only.
