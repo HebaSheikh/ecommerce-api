@@ -10,7 +10,18 @@ public class CartService : ICartService
 {
     private readonly ECommerceDbContext _db;
 
+    /// <summary>How long a cart line holds its stock for the customer.</summary>
+    public static readonly TimeSpan HoldDuration = TimeSpan.FromMinutes(30);
+
     public CartService(ECommerceDbContext db) => _db = db;
+
+    /// <summary>Units of a product held in other customers' carts right now.</summary>
+    public static async Task<int> HeldByOthersAsync(ECommerceDbContext db, int productId, int userId)
+    {
+        var now = DateTime.UtcNow;
+        return await db.CartItems.Where(c => c.ProductId == productId && c.UserId != userId && c.ReservedUntilUtc > now)
+            .SumAsync(c => (int?)c.Quantity) ?? 0;
+    }
 
     public async Task<CartDto> GetAsync(int userId)
     {
@@ -20,7 +31,8 @@ public class CartService : ICartService
         var lines = items.Select(c => new CartLineDto(
             c.ProductId, c.Product!.Name, c.Product.Price, c.Quantity, c.Product.Price * c.Quantity)).ToList();
 
-        return new CartDto(lines, lines.Sum(l => l.LineTotal));
+        var until = items.Count == 0 ? (DateTime?)null : items.Max(c => c.ReservedUntilUtc);
+        return new CartDto(lines, lines.Sum(l => l.LineTotal), until);
     }
 
     public async Task<CartDto> AddAsync(int userId, CartItemRequest request)
@@ -30,13 +42,18 @@ public class CartService : ICartService
 
         var existing = await _db.CartItems.FirstOrDefaultAsync(c => c.UserId == userId && c.ProductId == request.ProductId);
         var newQuantity = (existing?.Quantity ?? 0) + request.Quantity;
-        if (newQuantity > product.Stock)
-            throw new ServiceException($"Only {product.Stock} in stock.", 409);
+        var available = product.Stock - await HeldByOthersAsync(_db, product.Id, userId);
+        if (newQuantity > available)
+            throw new ServiceException(available <= 0 ? "Sold out right now (other customers are holding the remaining stock in their carts)." : $"Only {available} available right now.", 409);
 
+        var until = DateTime.UtcNow + HoldDuration;
         if (existing is null)
-            _db.CartItems.Add(new CartItem { UserId = userId, ProductId = request.ProductId, Quantity = newQuantity });
+            _db.CartItems.Add(new CartItem { UserId = userId, ProductId = request.ProductId, Quantity = newQuantity, ReservedUntilUtc = until });
         else
+        {
             existing.Quantity = newQuantity;
+            existing.ReservedUntilUtc = until;
+        }
 
         await _db.SaveChangesAsync();
         return await GetAsync(userId);
@@ -50,10 +67,12 @@ public class CartService : ICartService
                        .FirstOrDefaultAsync(c => c.UserId == userId && c.ProductId == productId)
                    ?? throw new ServiceException("Item is not in the cart.", 404);
 
-        if (quantity > item.Product!.Stock)
-            throw new ServiceException($"Only {item.Product.Stock} in stock.", 409);
+        var available = item.Product!.Stock - await HeldByOthersAsync(_db, item.ProductId, userId);
+        if (quantity > available)
+            throw new ServiceException($"Only {Math.Max(available, 0)} available right now.", 409);
 
         item.Quantity = quantity;
+        item.ReservedUntilUtc = DateTime.UtcNow + HoldDuration;
         await _db.SaveChangesAsync();
         return await GetAsync(userId);
     }
