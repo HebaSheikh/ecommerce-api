@@ -1,3 +1,4 @@
+using ECommerce.Core;
 using ECommerce.Core.Dtos;
 using ECommerce.Core.Entities;
 using ECommerce.Core.Interfaces;
@@ -33,6 +34,14 @@ public class CartService : ICartService
 
         var until = items.Count == 0 ? (DateTime?)null : items.Max(c => c.ReservedUntilUtc);
         return new CartDto(lines, lines.Sum(l => l.LineTotal), until);
+    }
+
+    public async Task<CartDto> QuoteAsync(int userId, string? couponCode)
+    {
+        var cart = await GetAsync(userId);
+        if (string.IsNullOrWhiteSpace(couponCode) || cart.Lines.Count == 0) return cart;
+        var discount = Coupons.Discount(couponCode, cart.Total);
+        return cart with { Total = cart.Total - discount, Discount = discount, CouponCode = Coupons.Normalize(couponCode) };
     }
 
     public async Task<CartDto> AddAsync(int userId, CartItemRequest request)
