@@ -32,11 +32,13 @@ describe('Storefront extras', () => {
         if (url.startsWith('/api/wishlist') && init?.method === 'PUT') return { ok: true, status: 204, json: async () => ({}) }
         if (url.startsWith('/api/wishlist')) return json([])
         if (url.startsWith('/api/cart')) return json({ lines: [], total: 0 })
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json(paged)
         return { ok: false, status: 404, json: async () => ({}) }
       }),
     )
     render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Shop' }))
     expect(await screen.findByText('USB-C Hub')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Add USB-C Hub to wishlist' }))
     expect(calls).toContain('PUT /api/wishlist/3')
@@ -54,13 +56,16 @@ describe('Storefront extras', () => {
           return json({ id: 1, productId: 3, authorName: 'Cara', rating: 5, comment: 'Great', createdAtUtc: '2026-12-01T10:00:00Z', verifiedPurchase: true, mine: true })
         }
         if (url.startsWith('/api/products/3/reviews')) return json({ reviews: [], averageRating: 0, count: 0 })
+        if (url.startsWith('/api/products/3')) return json(product)
         if (url.startsWith('/api/wishlist')) return json([])
         if (url.startsWith('/api/cart')) return json({ lines: [], total: 0 })
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json(paged)
         return { ok: false, status: 404, json: async () => ({}) }
       }),
     )
     render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Shop' }))
     await userEvent.click(await screen.findByRole('button', { name: 'View details of USB-C Hub' }))
     expect(await screen.findByText('No reviews yet.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Review comment'), 'Great')
@@ -79,6 +84,7 @@ describe('Storefront extras', () => {
         if (url.startsWith('/api/cart')) {
           return json({ lines: [{ productId: 3, name: 'USB-C Hub', unitPrice: 34.5, quantity: 1, lineTotal: 34.5 }], total: 34.5, reservedUntilUtc: until })
         }
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json(paged)
         return { ok: false, status: 404, json: async () => ({}) }
       }),
@@ -106,15 +112,19 @@ describe('Storefront extras', () => {
         if (url.startsWith('/api/cart')) {
           return json({ lines: [{ productId: 3, name: 'USB-C Hub', unitPrice: 34.5, quantity: 1, lineTotal: 34.5 }], total: 34.5, reservedUntilUtc: until })
         }
+        if (url.startsWith('/api/products/categories')) return json([])
         if (url.startsWith('/api/products')) return json(paged)
         return { ok: false, status: 404, json: async () => ({}) }
       }),
     )
     render(<App />)
     await userEvent.click(await screen.findByRole('button', { name: /Cart/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to delivery' }))
     expect(await screen.findByLabelText('Saved address')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to review' }))
+    await userEvent.click(screen.getByLabelText('Pay later from My orders'))
     await userEvent.click(screen.getByRole('button', { name: 'Place order' }))
-    expect(await screen.findByText('Order placed.')).toBeInTheDocument()
+    expect(await screen.findByText('Thank you, order #5 is placed')).toBeInTheDocument()
     expect(bodies.some((b) => b.includes('"addressId":7'))).toBe(true)
   })
 
