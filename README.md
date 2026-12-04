@@ -16,13 +16,16 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and a React 
 
 **API features**
 
-- Register and log in; passwords hashed with ASP.NET Core Identity's `PasswordHasher`; JWT bearer tokens with `Admin` and `Customer` roles.
+- Register and log in; passwords hashed with ASP.NET Core Identity's `PasswordHasher`; JWT bearer tokens (15 minutes) with `Admin` and `Customer` roles.
+- Refresh tokens: login and register also return a refresh token (7 days, stored only as a SHA-256 hash). `POST /api/auth/refresh` rotates it; reusing an already-rotated token is rejected and ends all of that user's sessions. `POST /api/auth/logout` revokes it.
+- Rate limiting: `/api/auth/*` allows 10 requests per minute per client IP (`RateLimit:AuthPermitLimit`, `RateLimit:AuthWindowSeconds`); further requests get HTTP 429.
+- Payments behind an `IPaymentProvider` interface. The only implementation is a **simulated provider that moves no money** (no payment account, no card network): token `tok_decline` is declined with HTTP 402, any other token succeeds. `POST /api/orders/{id}/pay` marks a pending order as Paid and stores the simulated reference. A real gateway would need its own implementation of the interface.
 - Products: public listing with text search, category and price filters and paging; admin-only create, update and delete.
 - Cart: per-user cart with stock checks.
 - Orders: checkout creates the order, reduces stock and clears the cart inside one database transaction; users only see their own orders.
 - Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count).
 
-**Dashboard features**: admin sign-in, summary tiles, product list with add, edit and delete, order list with status changes.
+**Dashboard features**: admin sign-in (with automatic refresh-token renewal), summary tiles, product list with add, edit and delete, order list with status changes.
 
 ## Run it locally
 
@@ -57,11 +60,11 @@ Open `http://localhost:5173` and sign in with the admin email and password you s
 ## Tests and CI
 
 ```bash
-dotnet test                      # API: 19 tests
-cd dashboard && npm test         # dashboard: 8 tests
+dotnet test                      # API: 25 tests
+cd dashboard && npm test         # dashboard: 10 tests
 ```
 
-The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, order ownership, role protection over HTTP, applying the SQLite migrations, and a check that the migrations match the current model. The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
+The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
 
 ## Database notes
 
@@ -78,7 +81,7 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 
 | Method | Route | Access |
 | --- | --- | --- |
-| POST | `/api/auth/register`, `/api/auth/login` | Public |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | Public (rate limited) |
 | GET | `/api/products`, `/api/products/{id}` | Public |
 | POST, PUT, DELETE | `/api/products`, `/api/products/{id}` | Admin |
 | GET | `/api/cart` | Customer |
@@ -86,12 +89,14 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 | PUT, DELETE | `/api/cart/items/{productId}` | Customer |
 | POST | `/api/orders/checkout` | Customer |
 | GET | `/api/orders`, `/api/orders/{id}` | Customer (own orders) |
+| POST | `/api/orders/{id}/pay` | Customer (own orders, simulated provider) |
 | GET | `/api/admin/summary`, `/api/admin/orders` | Admin |
 | PUT | `/api/admin/orders/{id}/status` | Admin |
 
 ## Not done
 
-- Payment processing: checkout creates an order with status `Pending`; no payment provider is connected.
+- Real payment processing: only the simulated provider exists. No money moves anywhere.
 - A customer-facing storefront (the dashboard is admin only).
-- Refresh tokens and rate limiting.
+- The rate limiter is in-memory and per instance, so it does not coordinate across several servers.
+- SQL Server has not been run against a real server (see above).
 - Deployment: this project is not deployed anywhere and runs locally only.
