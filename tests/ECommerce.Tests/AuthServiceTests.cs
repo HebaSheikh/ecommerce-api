@@ -8,7 +8,8 @@ namespace ECommerce.Tests;
 public class AuthServiceTests
 {
     private static AuthService Create(TestDb db) =>
-        new(db.Context, new TokenService(Options.Create(new JwtOptions { Key = new string('k', 40) })));
+        new(db.Context, new TokenService(Options.Create(new JwtOptions { Key = new string('k', 40) })),
+            Options.Create(new JwtOptions { Key = new string('k', 40) }));
 
     [Fact]
     public async Task Register_ThenLogin_ReturnsToken()
