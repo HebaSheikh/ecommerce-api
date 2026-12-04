@@ -51,6 +51,7 @@ public class Order
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
     public decimal Total { get; set; }
     public string ShippingAddress { get; set; } = string.Empty;
+    public string? PaymentReference { get; set; }
     public List<OrderItem> Items { get; set; } = new();
 }
 
@@ -62,4 +63,14 @@ public class OrderItem
     public string ProductName { get; set; } = string.Empty;
     public decimal UnitPrice { get; set; }
     public int Quantity { get; set; }
+}
+
+public class RefreshToken
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    /// <summary>SHA-256 of the token; the raw value is only ever shown to the client once.</summary>
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTime ExpiresAtUtc { get; set; }
+    public DateTime? RevokedAtUtc { get; set; }
 }
