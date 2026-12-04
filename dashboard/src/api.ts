@@ -25,7 +25,22 @@ export type Order = {
 }
 
 export type CartLine = { productId: number; name: string; unitPrice: number; quantity: number; lineTotal: number }
-export type Cart = { lines: CartLine[]; total: number }
+export type Cart = { lines: CartLine[]; total: number; reservedUntilUtc?: string | null }
+
+export type Review = {
+  id: number
+  productId: number
+  authorName: string
+  rating: number
+  comment: string
+  createdAtUtc: string
+  verifiedPurchase: boolean
+  mine: boolean
+}
+export type ReviewList = { reviews: Review[]; averageRating: number; count: number }
+export type Address = { id: number; label: string; line1: string; city: string; country: string; isDefault: boolean }
+export type AddressInput = Omit<Address, 'id'>
+export type AppNotification = { id: number; subject: string; body: string; createdAtUtc: string }
 export type Role = 'Admin' | 'Customer'
 
 export type Summary = { productCount: number; orderCount: number; revenue: number; lowStockProducts: number }
@@ -142,8 +157,8 @@ export const api = {
   setCartQuantity: (productId: number, quantity: number) =>
     request<Cart>(`/api/cart/items/${productId}`, { method: 'PUT', body: JSON.stringify({ quantity }) }),
   removeFromCart: (productId: number) => request<Cart>(`/api/cart/items/${productId}`, { method: 'DELETE' }),
-  checkout: (shippingAddress: string) =>
-    request<Order>('/api/orders/checkout', { method: 'POST', body: JSON.stringify({ shippingAddress }) }),
+  checkout: (shippingAddress?: string, addressId?: number) =>
+    request<Order>('/api/orders/checkout', { method: 'POST', body: JSON.stringify({ shippingAddress, addressId }) }),
   myOrders: () => request<Order[]>('/api/orders'),
   pay: (orderId: number, paymentToken: string) =>
     request<Order>(`/api/orders/${orderId}/pay`, { method: 'POST', body: JSON.stringify({ paymentToken }) }),
@@ -157,6 +172,21 @@ export const api = {
   orders: () => request<Order[]>('/api/admin/orders'),
   setOrderStatus: (id: number, status: OrderStatus) =>
     request<Order>(`/api/admin/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  productImageUrl: (productId: number) => `/api/products/${productId}/image`,
+  reviews: (productId: number) => request<ReviewList>(`/api/products/${productId}/reviews`),
+  putReview: (productId: number, rating: number, comment: string) =>
+    request<Review>(`/api/products/${productId}/reviews`, { method: 'PUT', body: JSON.stringify({ rating, comment }) }),
+  deleteReview: (productId: number) => request<void>(`/api/products/${productId}/reviews`, { method: 'DELETE' }),
+  wishlist: () => request<Product[]>('/api/wishlist'),
+  wishlistAdd: (productId: number) => request<void>(`/api/wishlist/${productId}`, { method: 'PUT' }),
+  wishlistRemove: (productId: number) => request<void>(`/api/wishlist/${productId}`, { method: 'DELETE' }),
+  addresses: () => request<Address[]>('/api/addresses'),
+  createAddress: (input: AddressInput) =>
+    request<Address>('/api/addresses', { method: 'POST', body: JSON.stringify(input) }),
+  updateAddress: (id: number, input: AddressInput) =>
+    request<Address>(`/api/addresses/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deleteAddress: (id: number) => request<void>(`/api/addresses/${id}`, { method: 'DELETE' }),
+  notifications: () => request<AppNotification[]>('/api/notifications'),
 }
 
 export const money = (value: number) =>
