@@ -12,11 +12,13 @@ public class OrderService : IOrderService
     private readonly ECommerceDbContext _db;
 
     private readonly IPaymentProvider _payments;
+    private readonly INotificationService? _notifications;
 
-    public OrderService(ECommerceDbContext db, IPaymentProvider payments)
+    public OrderService(ECommerceDbContext db, IPaymentProvider payments, INotificationService? notifications = null)
     {
         _db = db;
         _payments = payments;
+        _notifications = notifications;
     }
 
     public async Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request)
@@ -24,21 +26,32 @@ public class OrderService : IOrderService
         var cart = await _db.CartItems.Include(c => c.Product).Where(c => c.UserId == userId).ToListAsync();
         if (cart.Count == 0) throw new ServiceException("Your cart is empty.");
 
+        var shipping = request.ShippingAddress?.Trim();
+        if (request.AddressId is int addressId)
+        {
+            var saved = await _db.Addresses.AsNoTracking().FirstOrDefaultAsync(a => a.Id == addressId && a.UserId == userId)
+                        ?? throw new ServiceException("Address not found.", 404);
+            shipping = $"{saved.Line1}, {saved.City}, {saved.Country}";
+        }
+        if (string.IsNullOrWhiteSpace(shipping))
+            throw new ServiceException("A shipping address is required.");
+
         await using var tx = await _db.Database.BeginTransactionAsync();
 
         var order = new Order
         {
             UserId = userId,
             CreatedAtUtc = DateTime.UtcNow,
-            ShippingAddress = request.ShippingAddress.Trim(),
+            ShippingAddress = shipping,
             Status = OrderStatus.Pending
         };
 
         foreach (var line in cart)
         {
             var product = line.Product!;
-            if (line.Quantity > product.Stock)
-                throw new ServiceException($"Not enough stock for '{product.Name}' (available: {product.Stock}).", 409);
+            var available = product.Stock - await CartService.HeldByOthersAsync(_db, product.Id, userId);
+            if (line.Quantity > available)
+                throw new ServiceException($"Not enough stock for '{product.Name}' (available: {Math.Max(available, 0)}).", 409);
 
             product.Stock -= line.Quantity;
             order.Items.Add(new OrderItem
@@ -56,6 +69,8 @@ public class OrderService : IOrderService
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 
+        if (_notifications is not null)
+            await _notifications.NotifyAsync(userId, $"Order #{order.Id} received", $"Thanks for your order. Total {order.Total:0.00} USD. Status: Pending payment.");
         return ToDto(order);
     }
 
@@ -98,6 +113,8 @@ public class OrderService : IOrderService
 
         order.Status = status;
         await _db.SaveChangesAsync();
+        if (_notifications is not null)
+            await _notifications.NotifyAsync(order.UserId, $"Order #{order.Id} is now {status}", $"The status of your order changed to {status}.");
         return ToDto(order);
     }
 
@@ -115,6 +132,8 @@ public class OrderService : IOrderService
         order.Status = OrderStatus.Paid;
         order.PaymentReference = result.Reference;
         await _db.SaveChangesAsync();
+        if (_notifications is not null)
+            await _notifications.NotifyAsync(userId, $"Payment received for order #{order.Id}", $"Your simulated payment of {order.Total:0.00} USD succeeded (reference {result.Reference}).");
         return ToDto(order);
     }
 
