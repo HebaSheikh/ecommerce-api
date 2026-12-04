@@ -10,7 +10,11 @@ public record RegisterRequest(
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 
-public record AuthResponse(string Token, string Email, string Role);
+public record AuthResponse(string Token, string Email, string Role, string RefreshToken = "");
+
+public record RefreshRequest([Required] string RefreshToken);
+
+public record PayRequest([Required] string PaymentToken);
 
 public record ProductRequest(
     [Required, StringLength(200)] string Name,
@@ -33,7 +37,7 @@ public record CheckoutRequest([Required] string ShippingAddress);
 
 public record OrderItemDto(int ProductId, string ProductName, decimal UnitPrice, int Quantity);
 
-public record OrderDto(int Id, DateTime CreatedAtUtc, string Status, decimal Total, string ShippingAddress, IReadOnlyList<OrderItemDto> Items);
+public record OrderDto(int Id, DateTime CreatedAtUtc, string Status, decimal Total, string ShippingAddress, IReadOnlyList<OrderItemDto> Items, string? PaymentReference = null);
 
 public record UpdateOrderStatusRequest(OrderStatus Status);
 
