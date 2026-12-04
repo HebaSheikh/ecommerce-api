@@ -13,6 +13,11 @@ public class ECommerceDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+    public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<RateLimitCounter> RateLimitCounters => Set<RateLimitCounter>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -44,6 +49,32 @@ public class ECommerceDbContext : DbContext
         {
             e.HasIndex(t => t.TokenHash).IsUnique();
             e.Property(t => t.TokenHash).HasMaxLength(64);
+        });
+
+        b.Entity<Review>(e =>
+        {
+            e.HasIndex(r => new { r.ProductId, r.UserId }).IsUnique();
+            e.Property(r => r.AuthorName).HasMaxLength(200);
+            e.Property(r => r.Comment).HasMaxLength(1000);
+        });
+        b.Entity<WishlistItem>(e => e.HasIndex(w => new { w.UserId, w.ProductId }).IsUnique());
+        b.Entity<Address>(e =>
+        {
+            e.HasIndex(a => a.UserId);
+            e.Property(a => a.Label).HasMaxLength(50);
+            e.Property(a => a.Line1).HasMaxLength(200);
+            e.Property(a => a.City).HasMaxLength(100);
+            e.Property(a => a.Country).HasMaxLength(100);
+        });
+        b.Entity<Notification>(e =>
+        {
+            e.HasIndex(n => n.UserId);
+            e.Property(n => n.Subject).HasMaxLength(200);
+        });
+        b.Entity<RateLimitCounter>(e =>
+        {
+            e.HasIndex(c => new { c.Key, c.WindowStart }).IsUnique();
+            e.Property(c => c.Key).HasMaxLength(100);
         });
 
         b.Entity<OrderItem>(e => e.Property(i => i.UnitPrice).HasPrecision(18, 2));
