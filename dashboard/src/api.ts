@@ -36,20 +36,48 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'ecommerce.token'
+const REFRESH_KEY = 'ecommerce.refreshToken'
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  getRefresh: () => localStorage.getItem(REFRESH_KEY),
+  setRefresh: (token: string) => localStorage.setItem(REFRESH_KEY, token),
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(REFRESH_KEY)
+  },
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Access tokens are short-lived. On a 401 we trade the refresh token for a new pair once and retry. */
+async function refreshSession(): Promise<boolean> {
+  const refreshToken = tokenStore.getRefresh()
+  if (!refreshToken) return false
+  const response = await fetch('/api/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  })
+  if (!response.ok) {
+    tokenStore.clear()
+    return false
+  }
+  const result = (await response.json()) as { token: string; refreshToken: string }
+  tokenStore.set(result.token)
+  tokenStore.setRefresh(result.refreshToken)
+  return true
+}
+
+async function request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body) headers.set('Content-Type', 'application/json')
   const token = tokenStore.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
   const response = await fetch(path, { ...init, headers })
+  if (response.status === 401 && token && !retried && (await refreshSession())) {
+    return request<T>(path, init, true)
+  }
   if (!response.ok) {
     let message = `Request failed (${response.status})`
     try {
@@ -65,15 +93,26 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   async login(email: string, password: string) {
-    const result = await request<{ token: string; email: string; role: string }>('/api/auth/login', {
+    const result = await request<{ token: string; email: string; role: string; refreshToken?: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
     if (result.role !== 'Admin') throw new ApiError(403, 'This dashboard is for admin accounts only.')
     tokenStore.set(result.token)
+    if (result.refreshToken) tokenStore.setRefresh(result.refreshToken)
     return result
   },
-  logout: () => tokenStore.clear(),
+  logout: () => {
+    const refreshToken = tokenStore.getRefresh()
+    tokenStore.clear()
+    if (refreshToken) {
+      void fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      }).catch(() => undefined)
+    }
+  },
   summary: () => request<Summary>('/api/admin/summary'),
   products: (page = 1, pageSize = 50) => request<Paged<Product>>(`/api/products?page=${page}&pageSize=${pageSize}`),
   createProduct: (input: ProductInput) =>
