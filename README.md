@@ -1,203 +1,74 @@
-# 🛒 E-Commerce API Platform
+# E-Commerce API
 
-> A comprehensive e-commerce solution featuring a robust RESTful API built with **.NET 8**, complemented by a powerful admin dashboard for complete store management.
+A REST API for an online store, built with .NET 8, ASP.NET Core, Entity Framework Core and JWT authentication.
 
-![.NET 8](https://img.shields.io/badge/.NET_8-512BD4?style=flat&logo=dotnet&logoColor=white)
-![C#](https://img.shields.io/badge/C%23-239120?style=flat&logo=c-sharp&logoColor=white)
-![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)
-![SQL Server](https://img.shields.io/badge/SQL_Server-CC2927?style=flat&logo=microsoft-sql-server&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-000000?style=flat&logo=json-web-tokens&logoColor=white)
-![Entity Framework Core](https://img.shields.io/badge/Entity_Framework_Core-512BD4?style=flat&logo=dotnet&logoColor=white)
+This repository contains the **backend only**. There is no frontend or admin dashboard in it yet.
 
----
+## What it does
 
-## 📌 Overview
+- **Auth**: register and log in; passwords are hashed with ASP.NET Core Identity's `PasswordHasher`; JWT bearer tokens with `Admin` and `Customer` roles.
+- **Products**: public listing with text search, category and price filters and paging; admin-only create, update and delete.
+- **Cart**: per-user cart with stock checks when adding or changing quantities.
+- **Orders**: checkout turns the cart into an order inside a database transaction, reduces stock and clears the cart; users see only their own orders.
+- **Admin**: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count).
+- **Swagger UI** in Development at `/swagger`.
 
-A production-grade e-commerce platform handling the complete shopping workflow: product browsing, cart management, secure checkout, order processing, and comprehensive business analytics — all backed by a secure, well-documented REST API.
-
----
-
-## 🏗️ Architecture
+## Structure
 
 ```
-ecommerce-api/
-├── ECommerce.API/                   # .NET 8 Web API
-│   ├── Controllers/
-│   │   ├── ProductsController.cs
-│   │   ├── CartController.cs
-│   │   ├── OrdersController.cs
-│   │   ├── AuthController.cs
-│   │   └── AdminController.cs
-│   ├── Middleware/
-│   │   ├── JwtMiddleware.cs
-│   │   └── ExceptionMiddleware.cs
-│   └── Program.cs
-│
-├── ECommerce.Core/                  # Business Logic
-│   ├── Entities/
-│   │   ├── Product.cs
-│   │   ├── Cart.cs
-│   │   ├── Order.cs
-│   │   └── User.cs
-│   ├── Interfaces/
-│   ├── Services/
-│   └── DTOs/
-│
-├── ECommerce.Infrastructure/        # Data & External Services
-│   ├── Data/
-│   │   └── ECommerceDbContext.cs
-│   ├── Repositories/
-│   └── Migrations/
-│
-└── ecommerce-dashboard/             # React Admin Dashboard
-    ├── src/
-    │   ├── pages/
-    │   │   ├── Dashboard.jsx
-    │   │   ├── Products.jsx
-    │   │   ├── Orders.jsx
-    │   │   └── Analytics.jsx
-    │   └── components/
-    └── package.json
+src/
+  ECommerce.Core/            Entities, DTOs, service interfaces
+  ECommerce.Infrastructure/  EF Core DbContext, services, JWT token service, demo-data seeder
+  ECommerce.API/             Controllers, error-handling middleware, startup
+tests/
+  ECommerce.Tests/           xUnit unit tests and API integration tests
 ```
 
----
+## Run it
 
-## ✨ Features
+Requires the .NET 8 SDK.
 
-### Complete E-Commerce API
-- Full product catalog with filtering, sorting, and search
-- Shopping cart management (add, update, remove, clear)
-- Secure checkout with order placement
-- Order history and status tracking
-- Product reviews and ratings
-
-### Authentication & Security
-- JWT-based authentication
-- Role-based authorization (Customer / Admin)
-- Refresh token rotation
-- Password hashing (BCrypt)
-- Rate limiting on sensitive endpoints
-
-### Admin Dashboard (React)
-- Real-time inventory management
-- Order processing and fulfillment tracking
-- Customer management
-- Revenue analytics and business KPIs
-- Low-stock alerts and reorder notifications
-
-### Database Design
-- Efficient SQL Server schema with EF Core
-- Optimized queries with eager/lazy loading
-- Database-level constraints for data integrity
-- Soft deletes for order history preservation
-
----
-
-## 🔐 API Documentation
-
-### Authentication
-```
-POST /api/auth/register     Register new customer
-POST /api/auth/login        Login and receive JWT token
-POST /api/auth/refresh      Refresh access token
-```
-
-### Products
-```
-GET    /api/products              List all products (paginated)
-GET    /api/products/{id}         Get product details
-GET    /api/products/search       Search products
-POST   /api/products              Create product [Admin]
-PUT    /api/products/{id}         Update product [Admin]
-DELETE /api/products/{id}         Delete product [Admin]
-```
-
-### Cart
-```
-GET    /api/cart                  Get current user's cart
-POST   /api/cart/items            Add item to cart
-PUT    /api/cart/items/{id}       Update item quantity
-DELETE /api/cart/items/{id}       Remove item from cart
-DELETE /api/cart                  Clear cart
-```
-
-### Orders
-```
-POST   /api/orders                Place order from cart
-GET    /api/orders                Get user's order history
-GET    /api/orders/{id}           Get order details
-PUT    /api/orders/{id}/status    Update order status [Admin]
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- .NET 8 SDK
-- SQL Server 2019+
-- Node.js 18+
-
-### Backend Setup
 ```bash
-git clone https://github.com/hebaelsheikh/ecommerce-api.git
-cd ecommerce-api
-
-dotnet restore
-
-# Configure appsettings.json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=.;Database=ECommerceDB;Trusted_Connection=True;"
-  },
-  "JwtSettings": {
-    "SecretKey": "your-secret-key-here",
-    "ExpiryMinutes": 60
-  }
-}
-
-dotnet ef database update
-dotnet run --project ECommerce.API
-# Swagger UI: https://localhost:5001/swagger
+dotnet run --project src/ECommerce.API
 ```
 
-### Frontend Setup
+In Development this uses a local SQLite file (`ecommerce.db`), creates the schema, and seeds four demo products and an admin user (`admin@example.com` / `Admin#12345`). Those credentials and the signing key in `appsettings.Development.json` are for local development only.
+
+Open `http://localhost:5142/swagger` (check the console for the actual port), log in through `POST /api/auth/login`, and paste the token into the Authorize button.
+
+Outside Development you must supply `Jwt__Key` (a secret of at least 32 characters) yourself, and seeding is off unless you set `Seed__Enabled=true` and `Seed__AdminPassword`.
+
+### Using SQL Server
+
+Set `Database:Provider` to `SqlServer` and `ConnectionStrings:Default` to your connection string. The SQL Server provider is wired in but has **not been tested** here; everything was run against SQLite.
+
+## Tests
+
 ```bash
-cd ecommerce-dashboard
-npm install
-npm start
-# Navigate to http://localhost:3000
+dotnet test
 ```
 
----
+16 tests: unit tests for auth, products, cart and order rules (in-memory SQLite) and integration tests that boot the API and exercise register, login, role protection, shopping and checkout over HTTP.
 
-## 🧱 Design Patterns Used
+## Endpoints
 
-| Pattern | Where Applied |
-|---|---|
-| Repository Pattern | Data access layer abstraction |
-| Unit of Work | Transaction management |
-| CQRS | Separating read/write operations |
-| DTO Pattern | API request/response mapping |
-| Middleware Pipeline | Cross-cutting concerns (auth, logging, errors) |
+| Method | Route | Access |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | Public |
+| GET | `/api/products`, `/api/products/{id}` | Public |
+| POST, PUT, DELETE | `/api/products`, `/api/products/{id}` | Admin |
+| GET | `/api/cart` | Customer |
+| POST | `/api/cart/items` | Customer |
+| PUT, DELETE | `/api/cart/items/{productId}` | Customer |
+| POST | `/api/orders/checkout` | Customer |
+| GET | `/api/orders`, `/api/orders/{id}` | Customer (own orders) |
+| GET | `/api/admin/summary`, `/api/admin/orders` | Admin |
+| PUT | `/api/admin/orders/{id}/status` | Admin |
 
----
+## Not done yet
 
-## 🧠 Skills Demonstrated
-
-- .NET 8 Web API development
-- JWT authentication with refresh tokens
-- Entity Framework Core (code-first migrations)
-- Clean Architecture principles
-- RESTful API design & Swagger documentation
-- React.js for admin dashboard
-- SQL Server query optimization
-- Role-based access control
-
----
-
-## 👩‍💻 Author
-
-**Heba Elsheikh** — Full-Stack .NET Developer & Solution Architect  
-📧 hebaelsheikh1994@gmail.com  
-🔗 [linkedin.com/in/hebaelsheikh](https://www.linkedin.com/in/hebaelsheikh)
+- React admin dashboard.
+- EF Core migrations (the schema is created with `EnsureCreated`, fine for a demo, not for upgrades).
+- Payment processing: checkout creates an order with status `Pending`; no payment provider is connected.
+- Refresh tokens, rate limiting, CI pipeline.
+- Deployment: this has not been deployed anywhere.
