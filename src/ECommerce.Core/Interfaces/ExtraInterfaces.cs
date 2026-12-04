@@ -31,3 +31,21 @@ public interface INotificationService
     Task NotifyAsync(int userId, string subject, string body);
     Task<IReadOnlyList<NotificationDto>> ListAsync(int userId);
 }
+
+/// <summary>
+/// How "email" leaves the system. The default file transport writes .eml files to a local outbox
+/// (no email is ever sent); an SMTP transport is available for a server you configure yourself.
+/// </summary>
+public interface IEmailSender
+{
+    Task SendAsync(string toEmail, string subject, string body);
+}
+
+/// <summary>Backing store for the fixed-window rate limiter. The database store is the default; a Redis store is provided.</summary>
+public interface IRateLimitStore
+{
+    /// <summary>Increments and returns the counter for the key in the given window.</summary>
+    Task<long> IncrementAsync(string key, long windowStart);
+    /// <summary>Removes counters from old windows.</summary>
+    Task PruneAsync(long olderThanWindow);
+}
