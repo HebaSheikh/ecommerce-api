@@ -53,7 +53,7 @@ export function WishlistPage({ onCartChanged }: { onCartChanged: () => void }) {
             <img
               className="product-img"
               src={api.productImageUrl(p.id)}
-              alt={`Generated illustration of ${p.name}`}
+              alt={`Photo of ${p.name}`}
               loading="lazy"
             />
           </div>
