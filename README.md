@@ -14,6 +14,8 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 
 ![Cart, coupon and stepped checkout](docs/screenshots/storefront-cart.svg)
 
+![Order confirmation with tracking steps](docs/screenshots/storefront-confirm.svg)
+
 ![Order tracking timeline](docs/screenshots/storefront-orders.svg)
 
 ![Dark mode](docs/screenshots/storefront-dark.svg)
@@ -55,7 +57,7 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 
 **Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles with SVG charts (revenue by day, orders by status, top products, sales by category), product list with add, edit and delete, order list with status changes.
 
-**Demo versus API**: the live demo and the seeded API share the same screens, but the demo catalogue is richer. The mock API seeds 16 products in 6 categories with up to three photos each (gallery). The real API also seeds 16 products in 6 categories, but only the original 4 have real photos; the others show the generated SVG, and the API has no multi-image gallery. Order dates in the demo are generated demo data.
+**Demo versus API**: the live demo and the seeded API share the same screens, but the demo catalogue is richer. The mock API seeds 16 products in 6 categories with up to three photos each (gallery). The real API also seeds 16 products in 6 categories, but only the original 4 have real photos; the others show the generated SVG, and the API has no multi-image gallery. Order dates in the demo are generated demo data, and the demo cart hold is 15 minutes (the API holds stock for 30).
 
 ## Run it locally
 
