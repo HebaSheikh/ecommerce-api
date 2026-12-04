@@ -2,8 +2,6 @@
 
 A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and a React admin dashboard for managing products and orders.
 
-![Dashboard summary](docs/screenshots/dashboard-summary.png)
-
 ## What is in here
 
 | Part | What it does |
@@ -55,10 +53,6 @@ npm run dev
 ```
 
 Open `http://localhost:5173` and sign in with the admin email and password you set. The dev server forwards `/api` calls to `http://localhost:5142`; set `API_TARGET` to use another address.
-
-| Products | Orders |
-| --- | --- |
-| ![Products](docs/screenshots/dashboard-products.png) | ![Orders](docs/screenshots/dashboard-orders.png) |
 
 ## Tests and CI
 
