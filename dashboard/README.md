@@ -1,6 +1,6 @@
 # Admin dashboard
 
-React + TypeScript (Vite) dashboard for the E-Commerce API in the parent folder.
+React + TypeScript (Vite) app for the E-Commerce API in the parent folder: customer storefront and admin dashboard.
 
 ```bash
 npm install
@@ -10,4 +10,4 @@ npm run lint
 npm run build
 ```
 
-Set `API_TARGET` to point the dev and preview servers at a different API address. Sign in with an admin account; customer accounts are rejected. See the root README for how to start the API and create the admin.
+Set `API_TARGET` to point the dev and preview servers at a different API address. Customers register in the app; admin accounts see the dashboard. See the root README for how to start the API and create the admin.
