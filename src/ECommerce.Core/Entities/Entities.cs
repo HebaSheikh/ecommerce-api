@@ -32,6 +32,8 @@ public class CartItem
     public int ProductId { get; set; }
     public Product? Product { get; set; }
     public int Quantity { get; set; }
+    /// <summary>Stock for this line is held for the customer until this time; other customers cannot take it.</summary>
+    public DateTime ReservedUntilUtc { get; set; }
 }
 
 public enum OrderStatus
