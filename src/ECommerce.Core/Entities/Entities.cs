@@ -23,6 +23,13 @@ public class Product
     public string Category { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public int Stock { get; set; }
+
+    /// <summary>Filled in by the product queries from the reviews. Not stored on the product row.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public double AverageRating { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int ReviewCount { get; set; }
 }
 
 public class CartItem
