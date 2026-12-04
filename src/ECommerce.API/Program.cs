@@ -63,22 +63,8 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-// Rate limiting: sign-in, registration and token refresh are limited per client IP (Fixed window).
-// RateLimit:AuthPermitLimit requests per RateLimit:AuthWindowSeconds; excess requests get HTTP 429.
-var authLimit = builder.Configuration.GetValue("RateLimit:AuthPermitLimit", 10);
-var authWindow = builder.Configuration.GetValue("RateLimit:AuthWindowSeconds", 60);
-builder.Services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("auth", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-        {
-            PermitLimit = authLimit,
-            Window = TimeSpan.FromSeconds(authWindow),
-            QueueLimit = 0
-        }));
-});
+// Rate limiting for /api/auth/* is a database-backed fixed window (DbRateLimitMiddleware), so it is shared by every
+// instance that uses the same database. RateLimit:AuthPermitLimit per RateLimit:AuthWindowSeconds, then HTTP 429.
 
 var app = builder.Build();
 
@@ -91,7 +77,7 @@ if (app.Environment.IsDevelopment())
 }
 
 if (allowedOrigins.Length > 0) app.UseCors("Dashboard");
-app.UseRateLimiter();
+app.UseMiddleware<DbRateLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
