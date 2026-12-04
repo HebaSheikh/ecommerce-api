@@ -19,6 +19,9 @@ public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
+    /// <summary>Exchanges a valid refresh token for a new access token and a new refresh token (rotation).</summary>
+    Task<AuthResponse> RefreshAsync(string refreshToken);
+    Task LogoutAsync(string refreshToken);
 }
 
 public interface IProductService
@@ -46,4 +49,17 @@ public interface IOrderService
     Task<IReadOnlyList<OrderDto>> ListAllAsync();
     Task<OrderDto> UpdateStatusAsync(int orderId, OrderStatus status);
     Task<AdminSummaryDto> SummaryAsync();
+    Task<OrderDto> PayAsync(int userId, int orderId, string paymentToken);
+}
+
+public record PaymentResult(bool Succeeded, string? Reference, string? Error);
+
+/// <summary>
+/// Payment abstraction. The only implementation in this repository is a simulated provider
+/// that moves no money; a real gateway would implement this interface.
+/// </summary>
+public interface IPaymentProvider
+{
+    string Name { get; }
+    Task<PaymentResult> ChargeAsync(decimal amount, string currency, string orderReference, string paymentToken);
 }
