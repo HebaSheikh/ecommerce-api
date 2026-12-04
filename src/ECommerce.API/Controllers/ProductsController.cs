@@ -18,6 +18,9 @@ public class ProductsController : ControllerBase
     public async Task<ActionResult<PagedResult<Product>>> Search([FromQuery] ProductQuery query) =>
         Ok(await _products.SearchAsync(query));
 
+    [HttpGet("categories")]
+    public async Task<ActionResult<IReadOnlyList<CategoryDto>>> Categories() => Ok(await _products.CategoriesAsync());
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<Product>> Get(int id) => Ok(await _products.GetAsync(id));
 
