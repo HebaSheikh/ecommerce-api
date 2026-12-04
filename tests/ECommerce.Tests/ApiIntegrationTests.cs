@@ -10,6 +10,8 @@ namespace ECommerce.Tests;
 
 public class ApiFactory : WebApplicationFactory<Program>
 {
+    protected virtual int AuthPermitLimit => 1000;
+
     private readonly string _dbFile = Path.Combine(Path.GetTempPath(), $"ecommerce-test-{Guid.NewGuid():N}.db");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -17,6 +19,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789abcdef");
         builder.UseSetting("Database:Migrate", "true");
+        builder.UseSetting("RateLimit:AuthPermitLimit", AuthPermitLimit.ToString());
         builder.UseSetting("Seed:Enabled", "true");
         builder.UseSetting("Seed:AdminEmail", "admin@test.local");
         builder.UseSetting("Seed:AdminPassword", "Admin#Test123");
