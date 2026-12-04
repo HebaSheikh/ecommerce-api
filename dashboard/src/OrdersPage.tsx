@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { parseUtc } from './toasts'
 import { api, money, ORDER_STATUSES, type Order, type OrderStatus } from './api'
 
 export function OrdersPage() {
@@ -35,7 +36,7 @@ export function OrdersPage() {
             {orders.map((o) => (
               <tr key={o.id}>
                 <td>{o.id}</td>
-                <td>{new Date(o.createdAtUtc).toLocaleString()}</td>
+                <td>{parseUtc(o.createdAtUtc).toLocaleString()}</td>
                 <td>{o.items.map((i) => `${i.quantity} x ${i.productName}`).join(', ')}</td>
                 <td>{money(o.total)}</td>
                 <td>{o.shippingAddress}</td>
