@@ -8,6 +8,7 @@ const apiTarget = process.env.API_TARGET ?? 'http://localhost:5142'
 const proxy = { '/api': { target: apiTarget, changeOrigin: true } }
 
 export default defineConfig({
+  base: process.env.VITE_DEMO ? './' : '/',
   plugins: [react()],
   server: { port: 5173, proxy },
   preview: { port: 5173, proxy },
