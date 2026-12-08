@@ -1,6 +1,6 @@
 # E-Commerce API, storefront and admin dashboard
 
-A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (home page with banners and categories, catalogue with filters, sort and pagination, product pages with gallery and related products, reviews, wishlist, address book, cart with stock reservations, coupon codes, three-step checkout, order tracking timeline, simulated payment, dark mode) and an admin dashboard (products, orders, summary with charts). What you see depends on the account's role.
+A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (home page with banners and categories, catalogue with filters, sort and pagination, product pages with gallery and related products, reviews, wishlist, address book, cart with stock reservations, coupon codes, three-step checkout, order tracking timeline, payment (simulated in the demo, a real payment lifecycle in the API), dark mode) and an admin dashboard (products, orders, summary with charts). What you see depends on the account's role.
 
 **Live demo (simulated): https://hebasheikh.github.io/ecommerce-api/**
 
@@ -30,7 +30,7 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 | `src/ECommerce.Core` | Entities, DTOs, service interfaces |
 | `src/ECommerce.Infrastructure` | EF Core DbContext, services, token service, seeder |
 | `src/ECommerce.Migrations.Sqlite` | EF Core migrations for SQLite |
-| `src/ECommerce.Migrations.SqlServer` | EF Core migrations for SQL Server (generated, see the note below) |
+| `src/ECommerce.Migrations.SqlServer` | EF Core migrations for SQL Server (checked, see the note below) |
 | `tests/ECommerce.Tests` | xUnit unit and integration tests |
 | `dashboard` | React + TypeScript app (Vite): customer storefront and admin dashboard |
 
@@ -45,7 +45,12 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 - Address book: per-user saved addresses with a default flag (`/api/addresses`); checkout accepts either a saved address id or a free-text address.
 - Stock reservations: adding an item to the cart holds its stock for 30 minutes (`CartItem.ReservedUntilUtc`), so another user cannot buy your reserved units; holds expire automatically and the cart shows the countdown. Checkout consumes the holds inside the same transaction.
 - Notifications: registering, ordering, paying and order-status changes create notifications stored in the database (`GET /api/notifications`) and hand them to a pluggable email transport behind `IEmailSender`. The default `File` transport writes each message as an `.eml` file into a local outbox (`Email:OutboxPath`, default `email-outbox/`) so you can open it in a mail client - **nothing is sent anywhere**. Setting `Email:Transport` to `Smtp` sends through an SMTP server you configure yourself (`Email:Smtp:Host/Port/User/Password`, from environment variables or user secrets; there are no credentials in the repository). Point it at your own server or a capture tool such as Papercut/Mailpit, not at real people.
-- Payments behind an `IPaymentProvider` interface. The only implementation is a **simulated provider that moves no money** (no payment account, no card network): token `tok_decline` is declined with HTTP 402, any other token succeeds. `POST /api/orders/{id}/pay` marks a pending order as Paid and stores the simulated reference. A real gateway would need its own implementation of the interface.
+- Payments as a lifecycle, not a single call. Creating a payment fixes the amount from the order (a client cannot send its own amount), and an intent moves `RequiresPayment` → `Processing` → `Succeeded` or `Failed`. A failed attempt leaves the order pending and records why, so the customer can retry; a succeeded intent cannot be charged again.
+  - `IPaymentGateway` has two implementations. `SandboxPaymentGateway` is the default (`Payments:Provider` = `Sandbox`): it **moves no money** and has no payment account, and its tokens `tok_decline`, `tok_insufficient_funds` and `tok_3ds_required` produce a decline, an insufficient-funds failure and an authentication-required failure, while any other token succeeds. `StripePaymentGateway` talks to Stripe's REST API directly (create and confirm a PaymentIntent, create a refund) and verifies Stripe's webhook signature. It needs `Payments:Stripe:SecretKey` and `Payments:Stripe:WebhookSecret` (user secrets or environment variables; there are none in the repository), and **without a secret key it refuses to charge and answers HTTP 503** rather than pretending.
+  - Every attempt is stored: card brand and last four digits, error code and message, and the idempotency key used. Refunds are separate records and can be partial, but never add up to more than was captured; a refund against a payment that has not succeeded is refused with HTTP 409.
+  - Idempotency: send `Idempotency-Key` on `POST /api/payments/intents` and the same request returns the stored answer, including a stored decline, instead of charging twice. The same key with a different body is refused with HTTP 409. Keys are scoped to the user and expire after 24 hours.
+  - Webhooks: `POST /api/webhooks/payments/{provider}` verifies the `Stripe-Signature` (or `X-Webhook-Signature`) timestamped HMAC, refuses a signature older than five minutes, and ignores an event id it has already processed, so a retried delivery does not apply twice.
+  - `POST /api/orders/{id}/pay` still exists and now runs through the same service, so the storefront keeps working.
 - Products: public listing with text search, category, price and minimum-rating filters, sorting (name, price, rating, newest) and paging; `GET /api/products/categories` lists categories with counts; admin-only create, update and delete.
 - Cart: per-user cart with stock checks. `POST /api/cart/quote` previews a coupon discount.
 - Coupons: code-defined demo codes (no database change): `WELCOME10` (10% off), `TECH15` (15% off orders of $50 or more), `SAVE20` ($20 off orders of $100 or more). Checkout accepts `couponCode`; orders store subtotal, discount and total.
@@ -53,11 +58,11 @@ A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one Reac
 - Orders: checkout creates the order, reduces stock and clears the cart inside one database transaction; users only see their own orders.
 - Admin: list all orders, change order status (cancelling restores stock), and a summary (product count, order count, revenue excluding cancelled orders, low-stock count) and `GET /api/admin/analytics` (revenue by day, orders by status, top products, sales by category).
 
-**Storefront (customers)**: create an account or sign in, search products with generated images, open product details and write reviews, keep a wishlist, save addresses, add to cart (with a live stock-reservation countdown), check out with a saved or new address, and pay with the simulated provider (a "declined card" button shows the 402 path). Simulated emails for these actions appear in the Inbox tab.
+**Storefront (customers)**: create an account or sign in, search products with generated images, open product details and write reviews, keep a wishlist, save addresses, add to cart (with a live stock-reservation countdown), check out with a saved or new address, and pay (a "declined card" button shows the 402 path). Simulated emails for these actions appear in the Inbox tab.
 
 **Admin dashboard**: admin sign-in (with automatic refresh-token renewal), summary tiles with SVG charts (revenue by day, orders by status, top products, sales by category), product list with add, edit and delete, order list with status changes.
 
-**Demo versus API**: the live demo and the seeded API share the same screens, but the demo catalogue is richer. The mock API seeds 16 products in 6 categories with up to three photos each (gallery). The real API also seeds 16 products in 6 categories, but only the original 4 have real photos; the others show the generated SVG, and the API has no multi-image gallery. Order dates in the demo are generated demo data, and the demo cart hold is 15 minutes (the API holds stock for 30).
+**Demo versus API**: the live demo and the seeded API share the same screens, but the demo catalogue is richer. The mock API seeds 16 products in 6 categories with up to three photos each (gallery). The real API also seeds 16 products in 6 categories, but only the original 4 have real photos; the others show the generated SVG, and the API has no multi-image gallery. Order dates in the demo are generated demo data, and the demo cart hold is 15 minutes (the API holds stock for 30). The demo's mock API still pays through the older single simulated call; the intent, refund and webhook routes exist only in the real API, so the demo shows the screen, not the server-side payment logic.
 
 ## Run it locally
 
@@ -92,16 +97,16 @@ Open `http://localhost:5173`. Customers use "Create an account"; the admin signs
 ## Tests and CI
 
 ```bash
-dotnet test                      # API: 25 tests
+dotnet test                      # API: 74 tests
 cd dashboard && npm test         # web app: 12 tests
 ```
 
-The web app tests cover sign-in and sign-up, role-based screens, token refresh, the product and order screens, the cart (including the reservation countdown and saved-address checkout), reviews, the wishlist, the address book, notifications, and the simulated payment. The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, stock reservations (holds, expiry, checkout consumption), order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), reviews (one per user, verified purchase), the wishlist, the address book, notifications, and the simulated payment flow (success, decline, double payment, other users' orders). The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
+The web app tests cover sign-in and sign-up, role-based screens, token refresh, the product and order screens, the cart (including the reservation countdown and saved-address checkout), reviews, the wishlist, the address book, notifications, and the simulated payment. The API tests cover auth, product search and paging, cart and checkout rules, stock restore on cancellation, stock reservations (holds, expiry, checkout consumption), order ownership, role protection over HTTP, applying the SQLite migrations, a check that the migrations match the current model, refresh token rotation, reuse and logout, rate limiting (HTTP 429), reviews (one per user, verified purchase), the wishlist, the address book, notifications, and payment: intent creation and reuse, a decline leaving the order pending with the attempt recorded, a second confirm not charging twice, another user's intent refused, partial and over-refunds, idempotent replay and key reuse with a different body, webhook signature good, bad, stale and replayed, the Stripe request shape (URL, bearer key, idempotency header, form fields, minor units) against a stubbed HTTP handler, the payment routes over real HTTP, and the SQL Server migrations matching the model and producing T-SQL for every table. The integration tests use throw-away fixture credentials that exist only inside the test code. GitHub Actions (`.github/workflows/ci.yml`) builds and tests the API and lints, tests and builds the dashboard on every push and pull request.
 
 ## Database notes
 
 - SQLite is the default and is what the tests and manual runs use.
-- To use SQL Server, set `Database:Provider` to `SqlServer` and `ConnectionStrings:Default` to your connection string, and set `Database:Migrate` to `true`. **The SQL Server migrations were generated with `dotnet ef` but have not been run against a real SQL Server**, because none was available. Treat that path as untested.
+- To use SQL Server, set `Database:Provider` to `SqlServer` and `ConnectionStrings:Default` to your connection string, and set `Database:Migrate` to `true`. **The SQL Server migrations are checked, but not run against a real SQL Server.** Two tests assert that the SQL Server migrations match the current model (no pending changes) and that `dotnet ef migrations script` produces T-SQL covering every table and the payment tables in particular. No SQL Server was available here, so the migrations have never been applied to a real database: treat actually running that path as unverified.
 - After changing an entity, add a migration for each provider:
 
 ```bash
@@ -128,7 +133,12 @@ dotnet ef migrations add <Name> --project src/ECommerce.Migrations.SqlServer --s
 | PUT, DELETE | `/api/addresses/{id}` | Customer (own addresses) |
 | GET | `/api/notifications` | Customer (own simulated emails) |
 | GET | `/api/orders`, `/api/orders/{id}` | Customer (own orders) |
-| POST | `/api/orders/{id}/pay` | Customer (own orders, simulated provider) |
+| POST | `/api/orders/{id}/pay` | Customer (own orders; runs through the payment service) |
+| POST | `/api/payments/intents` | Customer (`Idempotency-Key` supported) |
+| POST | `/api/payments/intents/{id}/confirm` | Customer (own intents) |
+| GET | `/api/payments/intents/{id}` | Customer (own intents) |
+| POST | `/api/payments/intents/{id}/refunds` | Customer (own intents, up to the captured amount) |
+| POST | `/api/webhooks/payments/{provider}` | Public (signature verified) |
 | GET | `/api/products/categories` | Public |
 | POST | `/api/cart/quote` | Customer (coupon preview) |
 | GET | `/api/admin/summary`, `/api/admin/analytics`, `/api/admin/orders` | Admin |
@@ -175,8 +185,8 @@ Any product you add yourself gets a generated SVG illustration instead.
 
 ## Not done
 
-- Real payment processing: only the simulated provider exists. No money moves anywhere.
+- No live payment provider was exercised. The payment lifecycle, refunds, idempotency and webhooks are implemented and tested, but the sandbox gateway is what the tests use and the Stripe gateway is only tested against a stubbed HTTP handler: no Stripe account was used, no request reached Stripe, and no money moved anywhere.
 - Emails are not delivered to real inboxes: the default transport writes .eml files, and the SMTP transport is for your own server or a capture tool.
 - The Redis rate-limit store is provided and unit-tested but not verified against a running Redis server.
-- SQL Server has not been run against a real server (see above): its migrations are generated but unverified.
+- SQL Server has not been run against a real server (see above): the migrations match the model and produce T-SQL for every table, but they have never been applied to a database.
 - Deployment: only the front end is deployed, as the simulated GitHub Pages demo above (in-browser mock API, demo data). The real ASP.NET Core API is not deployed and runs locally only. The mock in `dashboard/src/demo/` mirrors the API routes but is not the API, so the demo does not prove server behaviour; the .NET tests do.

@@ -18,6 +18,11 @@ public class ECommerceDbContext : DbContext
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<RateLimitCounter> RateLimitCounters => Set<RateLimitCounter>();
+    public DbSet<PaymentIntent> PaymentIntents => Set<PaymentIntent>();
+    public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+    public DbSet<PaymentRefund> PaymentRefunds => Set<PaymentRefund>();
+    public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -78,5 +83,59 @@ public class ECommerceDbContext : DbContext
         });
 
         b.Entity<OrderItem>(e => e.Property(i => i.UnitPrice).HasPrecision(18, 2));
+
+        b.Entity<PaymentIntent>(e =>
+        {
+            e.HasIndex(i => i.PublicId).IsUnique();
+            e.HasIndex(i => i.ProviderReference);
+            e.HasIndex(i => i.OrderId);
+            e.Property(i => i.PublicId).HasMaxLength(40);
+            e.Property(i => i.Amount).HasPrecision(18, 2);
+            e.Property(i => i.Currency).HasMaxLength(3);
+            e.Property(i => i.Provider).HasMaxLength(20);
+            e.Property(i => i.ProviderReference).HasMaxLength(120);
+            e.Property(i => i.FailureCode).HasMaxLength(60);
+            e.Property(i => i.FailureMessage).HasMaxLength(300);
+            e.HasMany(i => i.Attempts).WithOne().HasForeignKey(a => a.PaymentIntentId);
+            e.HasMany(i => i.Refunds).WithOne().HasForeignKey(r => r.PaymentIntentId);
+            e.Ignore(i => i.RefundedAmount);
+        });
+
+        b.Entity<PaymentAttempt>(e =>
+        {
+            e.Property(a => a.CardBrand).HasMaxLength(30);
+            e.Property(a => a.CardLast4).HasMaxLength(4);
+            e.Property(a => a.ProviderReference).HasMaxLength(120);
+            e.Property(a => a.ErrorCode).HasMaxLength(60);
+            e.Property(a => a.ErrorMessage).HasMaxLength(300);
+            e.Property(a => a.IdempotencyKey).HasMaxLength(80);
+        });
+
+        b.Entity<PaymentRefund>(e =>
+        {
+            e.HasIndex(r => r.PublicId).IsUnique();
+            e.Property(r => r.PublicId).HasMaxLength(40);
+            e.Property(r => r.Amount).HasPrecision(18, 2);
+            e.Property(r => r.Reason).HasMaxLength(60);
+            e.Property(r => r.ProviderReference).HasMaxLength(120);
+            e.Property(r => r.FailureMessage).HasMaxLength(300);
+        });
+
+        b.Entity<ProcessedWebhookEvent>(e =>
+        {
+            e.HasIndex(w => new { w.Provider, w.EventId }).IsUnique();
+            e.Property(w => w.EventId).HasMaxLength(120);
+            e.Property(w => w.Type).HasMaxLength(60);
+            e.Property(w => w.Provider).HasMaxLength(20);
+        });
+
+        b.Entity<IdempotencyRecord>(e =>
+        {
+            e.HasIndex(r => new { r.Key, r.Endpoint, r.UserId }).IsUnique();
+            e.Property(r => r.Key).HasMaxLength(120);
+            e.Property(r => r.Endpoint).HasMaxLength(40);
+            e.Property(r => r.RequestHash).HasMaxLength(64);
+            e.Property(r => r.ResponseJson).HasMaxLength(8000);
+        });
     }
 }

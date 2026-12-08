@@ -1,5 +1,6 @@
 using ECommerce.Core.Interfaces;
 using ECommerce.Infrastructure.Data;
+using ECommerce.Infrastructure.Payments;
 using ECommerce.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -56,7 +57,21 @@ public static class ServiceCollectionExtensions
         {
             services.AddScoped<IRateLimitStore, DbRateLimitStore>();
         }
-        services.AddSingleton<IPaymentProvider, SimulatedPaymentProvider>();
+        // Payments: "Sandbox" (default, moves no money) or "Stripe" (needs Payments:Stripe keys).
+        var paymentProvider = config["Payments:Provider"] ?? "Sandbox";
+
+        services.Configure<StripeOptions>(config.GetSection(StripeOptions.SectionName));
+        services.AddSingleton<IPaymentGateway>(new SandboxPaymentGateway(
+            config["Payments:Sandbox:WebhookSecret"] ?? "sandbox_webhook_secret"));
+        services.AddHttpClient<StripePaymentGateway>();
+        services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<StripePaymentGateway>());
+
+        services.AddScoped<IPaymentService>(sp => new PaymentService(
+            sp.GetRequiredService<ECommerceDbContext>(),
+            sp.GetServices<IPaymentGateway>(),
+            paymentProvider,
+            sp.GetService<INotificationService>()));
+
         services.AddScoped<IOrderService, OrderService>();
         return services;
     }

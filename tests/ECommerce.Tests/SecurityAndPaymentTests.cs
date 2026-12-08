@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ECommerce.Core.Dtos;
 using ECommerce.Core.Entities;
+using ECommerce.Infrastructure.Payments;
 using ECommerce.Infrastructure.Services;
 
 namespace ECommerce.Tests;
@@ -88,14 +89,14 @@ public class RefreshTokenAndPaymentTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Pay_SimulatedProvider_MarksOrderPaid_AndCannotBePaidTwice()
+    public async Task Pay_ThroughThePaymentPath_MarksOrderPaid_AndCannotBePaidTwice()
     {
         var (client, order) = await OrderAsync("pay1@test.local");
         var paid = await client.PostAsJsonAsync($"/api/orders/{order.Id}/pay", new PayRequest("tok_any"));
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
         var dto = (await paid.Content.ReadFromJsonAsync<OrderDto>())!;
         Assert.Equal("Paid", dto.Status);
-        Assert.StartsWith("sim_", dto.PaymentReference);
+        Assert.StartsWith("pi_sandbox_", dto.PaymentReference);
 
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/orders/{order.Id}/pay", new PayRequest("tok_any"))).StatusCode);
     }
@@ -104,7 +105,7 @@ public class RefreshTokenAndPaymentTests : IClassFixture<ApiFactory>
     public async Task Pay_DeclinedToken_Returns402_AndOrderStaysPending()
     {
         var (client, order) = await OrderAsync("pay2@test.local");
-        var r = await client.PostAsJsonAsync($"/api/orders/{order.Id}/pay", new PayRequest(SimulatedPaymentProvider.DeclineToken));
+        var r = await client.PostAsJsonAsync($"/api/orders/{order.Id}/pay", new PayRequest(SandboxPaymentGateway.DeclinedToken));
         Assert.Equal(HttpStatusCode.PaymentRequired, r.StatusCode);
         var after = await client.GetFromJsonAsync<OrderDto>($"/api/orders/{order.Id}");
         Assert.Equal("Pending", after!.Status);

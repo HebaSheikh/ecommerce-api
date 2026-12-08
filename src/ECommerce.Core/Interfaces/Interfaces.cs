@@ -56,14 +56,3 @@ public interface IOrderService
     Task<OrderDto> PayAsync(int userId, int orderId, string paymentToken);
 }
 
-public record PaymentResult(bool Succeeded, string? Reference, string? Error);
-
-/// <summary>
-/// Payment abstraction. The only implementation in this repository is a simulated provider
-/// that moves no money; a real gateway would implement this interface.
-/// </summary>
-public interface IPaymentProvider
-{
-    string Name { get; }
-    Task<PaymentResult> ChargeAsync(decimal amount, string currency, string orderReference, string paymentToken);
-}

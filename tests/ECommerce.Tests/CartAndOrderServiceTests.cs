@@ -49,7 +49,7 @@ public class CartAndOrderServiceTests
         var (db, userId, product) = await ArrangeAsync();
         using var _ = db;
         var cart = new CartService(db.Context);
-        var orders = new OrderService(db.Context, new SimulatedPaymentProvider());
+        var orders = new OrderService(db.Context, TestPayments.Service(db.Context));
         await cart.AddAsync(userId, new CartItemRequest(product.Id, 2));
 
         var order = await orders.CheckoutAsync(userId, new CheckoutRequest("1 Main St"));
@@ -65,7 +65,7 @@ public class CartAndOrderServiceTests
     {
         var (db, userId, _) = await ArrangeAsync();
         using var _d = db;
-        var orders = new OrderService(db.Context, new SimulatedPaymentProvider());
+        var orders = new OrderService(db.Context, TestPayments.Service(db.Context));
 
         await Assert.ThrowsAsync<ServiceException>(() => orders.CheckoutAsync(userId, new CheckoutRequest("addr")));
     }
@@ -76,7 +76,7 @@ public class CartAndOrderServiceTests
         var (db, userId, product) = await ArrangeAsync();
         using var _ = db;
         var cart = new CartService(db.Context);
-        var orders = new OrderService(db.Context, new SimulatedPaymentProvider());
+        var orders = new OrderService(db.Context, TestPayments.Service(db.Context));
         await cart.AddAsync(userId, new CartItemRequest(product.Id, 2));
         var order = await orders.CheckoutAsync(userId, new CheckoutRequest("addr"));
 
@@ -92,7 +92,7 @@ public class CartAndOrderServiceTests
         var (db, userId, product) = await ArrangeAsync();
         using var _ = db;
         var cart = new CartService(db.Context);
-        var orders = new OrderService(db.Context, new SimulatedPaymentProvider());
+        var orders = new OrderService(db.Context, TestPayments.Service(db.Context));
         await cart.AddAsync(userId, new CartItemRequest(product.Id, 1));
         var order = await orders.CheckoutAsync(userId, new CheckoutRequest("addr"));
 
@@ -106,7 +106,7 @@ public class CartAndOrderServiceTests
         var (db, userId, product) = await ArrangeAsync();
         using var _ = db;
         var cart = new CartService(db.Context);
-        var orders = new OrderService(db.Context, new SimulatedPaymentProvider());
+        var orders = new OrderService(db.Context, TestPayments.Service(db.Context));
         await cart.AddAsync(userId, new CartItemRequest(product.Id, 1));
         var kept = await orders.CheckoutAsync(userId, new CheckoutRequest("addr"));
         await cart.AddAsync(userId, new CartItemRequest(product.Id, 2));

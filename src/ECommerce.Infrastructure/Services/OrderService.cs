@@ -12,10 +12,10 @@ public class OrderService : IOrderService
     private const int LowStockThreshold = 5;
     private readonly ECommerceDbContext _db;
 
-    private readonly IPaymentProvider _payments;
+    private readonly IPaymentService _payments;
     private readonly INotificationService? _notifications;
 
-    public OrderService(ECommerceDbContext db, IPaymentProvider payments, INotificationService? notifications = null)
+    public OrderService(ECommerceDbContext db, IPaymentService payments, INotificationService? notifications = null)
     {
         _db = db;
         _payments = payments;
@@ -123,20 +123,13 @@ public class OrderService : IOrderService
 
     public async Task<OrderDto> PayAsync(int userId, int orderId, string paymentToken)
     {
-        var order = await _db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId)
+        // One payment path for the whole API: an intent for the order, then a card attempt on it.
+        var intent = await _payments.CreateIntentAsync(userId, orderId);
+        await _payments.ConfirmAsync(userId, intent.Id, paymentToken);
+
+        var order = await _db.Orders.Include(o => o.Items)
+                        .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId)
                     ?? throw new ServiceException("Order not found.", 404);
-        if (order.Status != OrderStatus.Pending)
-            throw new ServiceException($"Only pending orders can be paid (this order is {order.Status}).", 409);
-
-        var result = await _payments.ChargeAsync(order.Total, "USD", $"order-{order.Id}", paymentToken);
-        if (!result.Succeeded)
-            throw new ServiceException(result.Error ?? "Payment failed.", 402);
-
-        order.Status = OrderStatus.Paid;
-        order.PaymentReference = result.Reference;
-        await _db.SaveChangesAsync();
-        if (_notifications is not null)
-            await _notifications.NotifyAsync(userId, $"Payment received for order #{order.Id}", $"Your simulated payment of {order.Total:0.00} USD succeeded (reference {result.Reference}).");
         return ToDto(order);
     }
 
