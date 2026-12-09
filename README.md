@@ -11,6 +11,8 @@
 
 > The live demo is the real React app on GitHub Pages against an in-browser mock of the API: no server, nothing stored outside your own browser, data may reset, no real payments and no emails. The banner buttons sign you in as the demo customer or the demo admin. The ASP.NET Core API is not hosted anywhere; run it locally as described below.
 
+The demo opens in the dark theme that matches the portfolio site; the **Light mode** button in the header switches it, and the choice is remembered in the browser.
+
 ## Both halves, in one repo
 
 - **UI — `dashboard/`**: React + TypeScript (Vite): the customer storefront (home, catalogue, product, cart, three-step checkout, orders, wishlist, addresses, inbox) and the admin dashboard (products, orders, summary with charts). The two screenshots at the top of this file are captures of it.
