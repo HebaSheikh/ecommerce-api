@@ -18,8 +18,9 @@ export function ProductImage({ product, size }: { product: Product; size: 'card'
     <img
       className={size === 'card' ? 'product-img' : 'cart-thumb'}
       src={api.productImageUrl(product.id)}
-      alt={size === 'card' ? `Photo of ${product.name}` : ''}
       loading="lazy"
+      decoding="async"
+      alt={size === 'card' ? `Photo of ${product.name}` : ''}
     />
   )
 }
