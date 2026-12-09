@@ -13,12 +13,10 @@
 
 ## Both halves, in one repo
 
-| Part | What is in it |
-| --- | --- |
-| **UI** — `dashboard/` | React + TypeScript (Vite): the customer storefront (home, catalogue, product, cart, three-step checkout, orders, wishlist, addresses, inbox) and the admin dashboard (products, orders, summary with charts). The two screenshots at the top of this file are captures of it. |
-| **API** — `src/ECommerce.API` | ASP.NET Core controllers: auth with JWT and refresh tokens, products and product images, cart, orders, payments, reviews, admin. Swagger in development. |
-| **Data** — `src/ECommerce.Core`, `src/ECommerce.Infrastructure` | EF Core entities and DbContext: User, Product, CartItem, Order, OrderItem, PaymentIntent, PaymentAttempt, PaymentRefund, Review, WishlistItem, Address, RefreshToken, Notification, RateLimitCounter, with migrations for SQLite and SQL Server. |
-| **Tests** — `tests/ECommerce.Tests` | xUnit unit and integration tests over the services and the endpoints. |
+- **UI — `dashboard/`**: React + TypeScript (Vite): the customer storefront (home, catalogue, product, cart, three-step checkout, orders, wishlist, addresses, inbox) and the admin dashboard (products, orders, summary with charts). The two screenshots at the top of this file are captures of it.
+- **API — `src/ECommerce.API`**: ASP.NET Core controllers: auth with JWT and refresh tokens, products and product images, cart, orders, payments, reviews, admin. Swagger in development.
+- **Data — `src/ECommerce.Core`, `src/ECommerce.Infrastructure`**: EF Core entities and DbContext: User, Product, CartItem, Order, OrderItem, PaymentIntent, PaymentAttempt, PaymentRefund, Review, WishlistItem, Address, RefreshToken, Notification, RateLimitCounter, with migrations for SQLite and SQL Server.
+- **Tests — `tests/ECommerce.Tests`**: xUnit unit and integration tests over the services and the endpoints.
 
 The demo is the real React UI on an in-browser mock of the API, because GitHub Pages cannot host ASP.NET Core. The API itself is real and runs locally with `dotnet run --project src/ECommerce.API`; it is not hosted anywhere.
 
