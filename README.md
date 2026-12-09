@@ -1,26 +1,15 @@
 # E-Commerce API, storefront and admin dashboard
 
-A REST API for an online store (.NET 8, ASP.NET Core, EF Core, JWT) and one React app (in `dashboard/`) with two sides: a customer storefront (home page with banners and categories, catalogue with filters, sort and pagination, product pages with gallery and related products, reviews, wishlist, address book, cart with stock reservations, coupon codes, three-step checkout, order tracking timeline, payment (simulated in the demo, a real payment lifecycle in the API), dark mode) and an admin dashboard (products, orders, summary with charts). What you see depends on the account's role.
+**A REST API for an online store, with the React storefront and admin dashboard that use it.** .NET 8, ASP.NET Core, EF Core and JWT on one side; TypeScript and React on the other.
 
-**Live demo (simulated): https://hebasheikh.github.io/ecommerce-api/**
+[![Live demo](https://img.shields.io/badge/live_demo-hebasheikh.github.io%2Fecommerce--api-2563eb?style=flat-square&logo=githubpages&logoColor=white)](https://hebasheikh.github.io/ecommerce-api/) [![CI](https://github.com/HebaSheikh/ecommerce-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HebaSheikh/ecommerce-api/actions/workflows/ci.yml) [![Deploy demo](https://github.com/HebaSheikh/ecommerce-api/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/HebaSheikh/ecommerce-api/actions/workflows/pages.yml)
+![.NET 8](https://img.shields.io/badge/.NET-8-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-239120?style=flat-square&logo=csharp&logoColor=white) ![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-> The live demo is the real React app running on GitHub Pages against an in-browser mock of the API with demo data. It is simulated: there is no server, nothing is stored outside your own browser (localStorage), data may reset at any time ("Reset demo data" in the banner), no real payments happen and no emails are sent. Use the banner buttons to sign in as the demo customer or demo admin. The real ASP.NET Core API is not hosted anywhere (hosting it needs a server host, and the demo deliberately uses the no-card route); run it locally as described below.
+[![The storefront home page](docs/screenshots/storefront-home.png)](https://hebasheikh.github.io/ecommerce-api/)
 
-![Home with banners and categories](docs/screenshots/storefront-home.svg)
+[![The catalogue with filters, sort and pagination](docs/screenshots/storefront-catalog.png)](https://hebasheikh.github.io/ecommerce-api/)
 
-![Catalogue with filters, sort and pagination](docs/screenshots/storefront-catalog.svg)
-
-![Product page with gallery, reviews and related products](docs/screenshots/storefront-product.svg)
-
-![Cart, coupon and stepped checkout](docs/screenshots/storefront-cart.svg)
-
-![Order confirmation with tracking steps](docs/screenshots/storefront-confirm.svg)
-
-![Order tracking timeline](docs/screenshots/storefront-orders.svg)
-
-![Dark mode](docs/screenshots/storefront-dark.svg)
-
-![Admin dashboard with charts](docs/screenshots/admin-summary.svg)
+> The live demo is the real React app on GitHub Pages against an in-browser mock of the API: no server, nothing stored outside your own browser, data may reset, no real payments and no emails. The banner buttons sign you in as the demo customer or the demo admin. The ASP.NET Core API is not hosted anywhere; run it locally as described below.
 
 ## What is in here
 
