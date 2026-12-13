@@ -190,3 +190,7 @@ Any product you add yourself gets a generated SVG illustration instead.
 - The Redis rate-limit store is provided and unit-tested but not verified against a running Redis server.
 - SQL Server has not been run against a real server (see above): the migrations match the model and produce T-SQL for every table, but they have never been applied to a database.
 - Deployment: only the front end is deployed, as the simulated GitHub Pages demo above (in-browser mock API, demo data). The real ASP.NET Core API is not deployed and runs locally only. The mock in `dashboard/src/demo/` mirrors the API routes but is not the API, so the demo does not prove server behaviour; the .NET tests do.
+
+## License
+
+See [LICENSE](LICENSE).
