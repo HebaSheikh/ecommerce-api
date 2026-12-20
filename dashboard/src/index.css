@@ -272,6 +272,11 @@ button.thumb img { width: 100%; height: 100%; object-fit: cover; display: block;
 
 /* Cart, stepper, checkout */
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1rem; align-items: start; }
+/* A saved address with a long line in it sets the width of the select, and the select then
+   pushed the whole delivery step wider than the phone screen. Let the columns shrink. */
+.cart-layout > * { min-width: 0; }
+.card.checkout fieldset { min-width: 0; }
+.card.checkout select { max-width: 100%; }
 .stepper { list-style: none; display: flex; gap: 1rem; padding: 0; margin: 0 0 1rem; flex-wrap: wrap; }
 .stepper li { display: flex; align-items: center; gap: .4rem; color: var(--muted); }
 .stepper li.current { color: var(--text); font-weight: 700; }
