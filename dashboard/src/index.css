@@ -183,18 +183,14 @@ button.close { font-size: 1.2rem; line-height: 1; padding: .3rem .6rem; }
 .login { display: flex; flex-direction: column; }
 
 @media (max-width: 640px) {
-  /* Phone header: the brand and the two utility buttons stay on the first row and the tab
-     strip scrolls sideways on a single line, instead of wrapping into three rows and pushing
-     the page down by roughly 100px. */
+  /* Phone header: the brand and the two utility buttons stay on the first row, and the tabs
+     wrap onto a second line so every destination is visible. They used to scroll sideways on
+     one line, which hid three tabs behind an edge and made the header look broken when the
+     page itself was dragged. */
   .layout header { padding: .55rem .7rem; gap: .45rem .5rem; }
   .brand { margin-right: auto; font-size: 1rem; }
-  .layout header nav {
-    order: 3; flex: 1 0 100%; flex-wrap: nowrap;
-    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    margin: 0 -.7rem; padding: 0 .7rem;
-  }
-  .layout header nav::-webkit-scrollbar { display: none; }
-  button.tab { padding: .4rem .7rem; white-space: nowrap; }
+  .layout header nav { order: 3; flex: 1 0 100%; flex-wrap: wrap; row-gap: .2rem; margin: 0; padding: 0; }
+  button.tab { padding: .4rem .6rem; white-space: nowrap; }
   main { padding: 0 .6rem; margin: 1rem auto; }
 }
 
