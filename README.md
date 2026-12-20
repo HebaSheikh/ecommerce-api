@@ -13,6 +13,10 @@
 
 The demo opens in the dark theme that matches the portfolio site; the **Light mode** button in the header switches it, and the choice is remembered in the browser.
 
+## Data in this repository is fictional
+
+The shop is invented. Every product, price, customer, address, order, payment and review in the seeded database and in the demo is made up for this project: no real shop, stock or sale is behind it, no money moves, and nothing here comes from an employer, a client or a real customer. The product photos are public Wikimedia Commons images, credited under [Image credits](#image-credits), not pictures of stock this shop holds. The shipping rule, the coupon codes and the tax figures are this project's own placeholders rather than a shop's real policy. This repository is a personal portfolio project, not a store.
+
 ## Both halves, in one repo
 
 - **UI — `dashboard/`**: React + TypeScript (Vite): the customer storefront (home, catalogue, product, cart, three-step checkout, orders, wishlist, addresses, inbox) and the admin dashboard (products, orders, summary with charts). The two screenshots at the top of this file are captures of it.
